@@ -25,12 +25,12 @@
     } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyB2RKGIymG8jAVV34TyPMaPjKq_Ia_qtqI",
-  authDomain: "jamiah-shekh-abdullah.firebaseapp.com",
-  projectId: "jamiah-shekh-abdullah",
-  storageBucket: "jamiah-shekh-abdullah.firebasestorage.app",
-  messagingSenderId: "211834660137",
-  appId: "1:211834660137:web:5fc488223e74d26b43c338"
+  apiKey: "AIzaSyBgWnUu2OZTktv4UTpKu2BiqaJ4-TEQ3i0",
+  authDomain: "jamiah-shekh-abdullah-ac26f.firebaseapp.com",
+  projectId: "jamiah-shekh-abdullah-ac26f",
+  storageBucket: "jamiah-shekh-abdullah-ac26f.firebasestorage.app",
+  messagingSenderId: "887737942420",
+  appId: "1:887737942420:web:82b31ae0c1578be0150f81"
 };
 
   const fbApp = initializeApp(firebaseConfig);
@@ -38929,7 +38929,7 @@ async function handleUserLogin(user) {
     console.log('🔍 handleUserLogin শুরু — UID:', user.uid);
     currentUser = user;
 
-    const ADMIN_EMAIL = "m.f.kamal43@gmai.com"; 
+    const ADMIN_EMAIL = "n.mim6094@gmai.com"; 
     let userData = null;
     
     try {
@@ -43823,7 +43823,7 @@ window.fullBackup = async function() {
             version: 1,
             exportedAt: new Date().toISOString(),
             exportedBy: currentUser.email,
-            projectId: 'jamiah-shekh-abdullah',
+            projectId: 'jamiah-shekh-abdullah-ac26f',
             data: {
                 config: configBackup,
                 records: recordsBackup,
@@ -43871,7 +43871,7 @@ window.fullRestore = async function(event) {
         try {
             const backup = JSON.parse(ev.target.result);
             // অন্য Firebase Project-এর Backup Restore বন্ধ
-            if (backup.projectId !== 'jamiah-shekh-abdullah') {
+            if (backup.projectId !== 'jamiah-shekh-abdullah-ac26f') {
                 showToast('❌ এই Backup অন্য Firebase Project-এর। Restore করা যাবে না।', 'error');
                 event.target.value = '';
                 return;
@@ -44238,12 +44238,12 @@ async function tpSaveNewUser() {
         const { getAuth, createUserWithEmailAndPassword, signOut } = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js");
         
         const firebaseConfig = {
-        apiKey: "AIzaSyB2RKGIymG8jAVV34TyPMaPjKq_Ia_qtqI",
-        authDomain: "jamiah-shekh-abdullah.firebaseapp.com",
-        projectId: "jamiah-shekh-abdullah",
-        storageBucket: "jamiah-shekh-abdullah.firebasestorage.app",
-        messagingSenderId: "211834660137",
-        appId: "1:211834660137:web:5fc488223e74d26b43c338"
+        apiKey: "AIzaSyBgWnUu2OZTktv4UTpKu2BiqaJ4-TEQ3i0",
+        authDomain: "jamiah-shekh-abdullah-ac26f.firebaseapp.com",
+        projectId: "jamiah-shekh-abdullah-ac26f",
+        storageBucket: "jamiah-shekh-abdullah-ac26f.firebasestorage.app",
+        messagingSenderId: "887737942420",
+        appId: "1:887737942420:web:82b31ae0c1578be0150f81"
         };
         
         const secApp = initializeApp(firebaseConfig, 'sec-' + Date.now());
