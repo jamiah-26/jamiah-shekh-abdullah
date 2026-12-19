@@ -41851,25 +41851,94 @@ async function renderAdminStudents() {
 
     content.innerHTML = `
         <div class="space-y-4">
-            <!-- ★ হেডার + অ্যাকশন (উপরে থাকবে) -->
-            <div class="flex items-center justify-between flex-wrap gap-3">
-                <h3 class="text-base font-bold text-slate-800">
-                    <i class="fa-solid fa-user-graduate text-emerald-600"></i> ছাত্র ব্যবস্থাপনা
-                    <span class="badge bg-emerald-100 text-emerald-800 ml-2">মোট ${totalCount} জন</span>
-                </h3>
-                <div class="flex gap-2 flex-wrap">
-                    <button onclick="openStudentImportModal()" class="px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold rounded-lg transition flex items-center gap-2 shadow">
-                        <i class="fa-solid fa-file-import"></i> Import from CSV/Sheet
-                    </button>
-                    <button onclick="addAdminStudent()" class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-lg transition flex items-center gap-2 shadow">
-                        <i class="fa-solid fa-plus"></i> নতুন ছাত্র
-                    </button>
-                    <button onclick="exportAllStudentsCSV()" class="px-3 py-2 bg-emerald-100 hover:bg-emerald-200 text-emerald-700 text-xs font-semibold rounded-lg transition flex items-center gap-2">
-                        <i class="fa-solid fa-file-csv"></i> Export
-                    </button>
-                    <button onclick="deleteAllStudents()" class="px-3 py-2 bg-red-100 hover:bg-red-200 text-red-700 text-xs font-semibold rounded-lg transition flex items-center gap-2">
-                        <i class="fa-solid fa-trash"></i> সব মুছুন
-                    </button>
+            <!-- ★ হেডার + অ্যাকশন — কম্প্যাক্ট রেসপন্সিভ -->
+            <div class="space-y-2">
+
+                <!-- হেডার + মূল অ্যাকশন -->
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <h3 class="text-sm sm:text-base font-bold text-slate-800 flex items-center gap-1.5">
+                        <i class="fa-solid fa-user-graduate text-emerald-600"></i>
+                        <span>ছাত্র ব্যবস্থাপনা</span>
+                        <span class="badge bg-emerald-100 text-emerald-800 text-[10px] sm:text-xs px-1.5 py-0.5">
+                            ${totalCount} জন
+                        </span>
+                    </h3>
+
+                    <!-- বাটন: মোবাইলে আইকন-ওনার, ডেস্কটপে টেক্সটসহ -->
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <button onclick="openStudentImportModal()"
+                            title="Import from CSV/Sheet"
+                            class="px-2 sm:px-3 py-1.5 bg-blue-700 hover:bg-blue-800 text-white text-[11px] sm:text-xs font-bold rounded-lg transition flex items-center gap-1 shadow">
+                            <i class="fa-solid fa-file-import"></i>
+                            <span class="hidden sm:inline">Import</span>
+                        </button>
+
+                        <button onclick="addAdminStudent()"
+                            title="নতুন ছাত্র"
+                            class="px-2 sm:px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] sm:text-xs font-bold rounded-lg transition flex items-center gap-1 shadow">
+                            <i class="fa-solid fa-plus"></i>
+                            <span class="hidden sm:inline">নতুন ছাত্র</span>
+                        </button>
+
+                        <button onclick="exportAllStudentsCSV()"
+                            title="Export CSV"
+                            class="px-2 sm:px-3 py-1.5 bg-emerald-100 hover:bg-emerald-200 text-emerald-700 text-[11px] sm:text-xs font-semibold rounded-lg transition flex items-center gap-1">
+                            <i class="fa-solid fa-file-csv"></i>
+                            <span class="hidden sm:inline">Export</span>
+                        </button>
+
+                        <button onclick="deleteAllStudents()"
+                            title="সব মুছুন"
+                            class="px-2 sm:px-3 py-1.5 bg-red-100 hover:bg-red-200 text-red-700 text-[11px] sm:text-xs font-semibold rounded-lg transition flex items-center gap-1">
+                            <i class="fa-solid fa-trash"></i>
+                            <span class="hidden sm:inline">সব মুছুন</span>
+                        </button>
+
+                        <!-- বাল্ক ডিলিট টগল (মোবাইলে জায়গা বাঁচাতে) -->
+                        <button onclick="document.getElementById('bulk-delete-panel').classList.toggle('hidden')"
+                            title="বাল্ক ডিলিট"
+                            class="px-2 sm:px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 text-[11px] sm:text-xs font-semibold rounded-lg transition flex items-center gap-1 border border-red-200">
+                            <i class="fa-solid fa-layer-group"></i>
+                            <span class="hidden sm:inline">বাল্ক ডিলিট</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- বাল্ক ডিলিট প্যানেল — ডিফল্টে বন্ধ (মোবাইলে জায়গা বাঁচে) -->
+                <div id="bulk-delete-panel"
+                    class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2 p-2 bg-red-50 border border-red-200 rounded-lg">
+
+                    <!-- বিভাগ -->
+                    <div class="flex items-center gap-1.5">
+                        <select id="bulk-delete-dept"
+                            class="flex-1 min-w-0 border rounded-lg p-1.5 text-[11px] bg-white">
+                            <option value="">বিভাগ নির্বাচন</option>
+                            <option value="shariah">শরীয়াহ</option>
+                            <option value="hifz">হিফযুল কুরআন</option>
+                            <option value="noorani">নূরানী-নাযেরা</option>
+                            <option value="non_res">অনাবাসিক</option>
+                        </select>
+                        <button onclick="deleteStudentsByDept()"
+                            class="px-2 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-[11px] font-bold shrink-0">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </div>
+
+                    <!-- জামাত -->
+                    <div class="flex items-center gap-1.5">
+                        <select id="bulk-delete-class"
+                            class="flex-1 min-w-0 border rounded-lg p-1.5 text-[11px] bg-white font-arabic">
+                            <option value="">জামাত নির্বাচন</option>
+                            ${[...new Set(studentsCache.map(s => s.className).filter(Boolean))]
+                                .sort()
+                                .map(c => `<option value="${c}">${c}</option>`)
+                                .join('')}
+                        </select>
+                        <button onclick="deleteStudentsByClass()"
+                            class="px-2 py-1.5 bg-orange-600 hover:bg-orange-700 text-white rounded-lg text-[11px] font-bold shrink-0">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -42106,6 +42175,128 @@ window.deleteAllStudents = async function () {
     } catch (err) {
         console.error('❌ deleteAllStudents error:', err);
         showToast('❌ ' + err.message, 'error');
+    }
+};
+
+// ═══════════════════════════════════════════════
+// বিভাগ অনুযায়ী ম্যানুয়াল ছাত্র ডিলিট
+// ═══════════════════════════════════════════════
+
+window.deleteStudentsByDept = async function() {
+
+    const dept = document.getElementById('bulk-delete-dept')?.value;
+
+    if (!dept) {
+        return showToast('আগে বিভাগ নির্বাচন করুন', 'warn');
+    }
+
+    await deleteManualStudentsByFilter('dept', dept);
+};
+
+
+// ═══════════════════════════════════════════════
+// জামাত অনুযায়ী ম্যানুয়াল ছাত্র ডিলিট
+// ═══════════════════════════════════════════════
+
+window.deleteStudentsByClass = async function() {
+
+    const className = document.getElementById('bulk-delete-class')?.value;
+
+    if (!className) {
+        return showToast('আগে জামাত নির্বাচন করুন', 'warn');
+    }
+
+    await deleteManualStudentsByFilter('className', className);
+};
+
+
+// ═══════════════════════════════════════════════
+// মূল ডিলিট ইঞ্জিন
+// শুধু students কালেকশনের ডাটা মুছবে
+// ═══════════════════════════════════════════════
+
+window.deleteManualStudentsByFilter = async function(field, value) {
+
+    if (!['dept', 'className'].includes(field)) return;
+
+    const label = field === 'dept' ? 'বিভাগ' : 'জামাত';
+
+    try {
+
+        const { collection, getDocs, doc, deleteDoc } = window.fbFuncs;
+
+        // Firestore থেকে শুধু ম্যানুয়াল ছাত্রদের সংগ্রহ
+        const snap = await getDocs(
+            collection(window.fbDB, 'students')
+        );
+
+        const targets = snap.docs.filter(d => {
+            const data = d.data();
+            return String(data[field] || '').trim() === String(value).trim();
+        });
+
+        if (targets.length === 0) {
+            return showToast('এই বিভাগ/জামাতে কোনো ম্যানুয়াল ছাত্র নেই', 'warn');
+        }
+
+        const firstConfirm = confirm(
+            `⚠️ সতর্কতা!\n\n${label}: ${value}\n\n` +
+            `মোট ${targets.length} জন ম্যানুয়াল ছাত্র ডিলিট হবে।\n\n` +
+            `ভর্তি ফরমের ছাত্রদের ডাটা মুছবে না।\n\nআপনি কি নিশ্চিত?`
+        );
+
+        if (!firstConfirm) return;
+
+        const secondConfirm = confirm(
+            `🚨 চূড়ান্ত নিশ্চিতকরণ!\n\n` +
+            `${targets.length} জন ছাত্র স্থায়ীভাবে মুছে যাবে।\n\n` +
+            `আপনি কি সত্যিই ডিলিট করতে চান?`
+        );
+
+        if (!secondConfirm) return;
+
+        showToast('⏳ ছাত্রদের ডাটা মুছে ফেলা হচ্ছে...', 'info');
+
+        let deletedCount = 0;
+
+        // একসঙ্গে সীমিত সংখ্যক ডিলিট
+        for (let i = 0; i < targets.length; i += 20) {
+
+            const chunk = targets.slice(i, i + 20);
+
+            await Promise.all(
+                chunk.map(d =>
+                    deleteDoc(
+                        doc(window.fbDB, 'students', d.id)
+                    )
+                )
+            );
+
+            deletedCount += chunk.length;
+        }
+
+        // লোকাল ক্যাশ আপডেট
+        const deletedIds = new Set(targets.map(d => d.id));
+
+        studentsCache = studentsCache.filter(
+            s => !deletedIds.has(s.id)
+        );
+
+        showToast(
+            `✅ ${deletedCount} জন ম্যানুয়াল ছাত্র ডিলিট হয়েছে`,
+            'success'
+        );
+
+        await renderAdminStudents();
+
+    } catch (err) {
+
+        console.error('Bulk student delete error:', err);
+
+        showToast(
+            '❌ ডিলিট করতে সমস্যা হয়েছে: ' + err.message,
+            'error'
+        );
     }
 };
 
@@ -59642,49 +59833,56 @@ window.saveTeacherRemark = async function() {
     }
 };
 </script>
+
 <!-- ★★★ PWA সার্ভিস ওয়ার্কার রেজিস্ট্রেশন ★★★ -->
 <script>
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('service-worker.js')
-        .then(registration => {
-          console.log('✅ Service Worker registered:', registration.scope);
-        })
-        .catch(error => {
-          console.log('❌ Service Worker registration failed:', error);
-        });
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./service-worker.js', {
+      scope: './'
+    })
+    .then(registration => {
+      console.log('✅ Service Worker registered:', registration.scope);
+    })
+    .catch(error => {
+      console.log('❌ Service Worker registration failed:', error);
     });
-  }
+  });
+}
 
-  // ★★★ ইনস্টল বাটন দেখানোর লজিক (মোবাইলে) ★★★
-  let deferredPrompt;
-  window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    deferredPrompt = e;
-    
-    // যেখানে চাইবেন সেখানে ইনস্টল বাটন দেখাতে পারেন
-    console.log('✅ PWA ইনস্টল করা যাবে');
-    
-    // কাস্টম ইনস্টল বাটন (ঐচ্ছিক - চাইলে ব্যবহার করুন)
-    const installBtn = document.createElement('button');
-    installBtn.innerHTML = '<i class="fa-solid fa-download"></i> অ্যাপ ইনস্টল করুন';
-    installBtn.className = 'fixed bottom-4 right-4 z-[999] bg-emerald-600 text-white px-4 py-2 rounded-full shadow-xl font-bold text-sm hidden';
-    installBtn.id = 'pwa-install-btn';
-    document.body.appendChild(installBtn);
-    
-    installBtn.classList.remove('hidden');
-    installBtn.addEventListener('click', async () => {
-      if (deferredPrompt) {
-        deferredPrompt.prompt();
-        const { outcome } = await deferredPrompt.userChoice;
-        if (outcome === 'accepted') {
-          installBtn.remove();
-        }
-        deferredPrompt = null;
+// ★★★ ইনস্টল বাটন দেখানোর লজিক ★★★
+let deferredPrompt;
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+
+  console.log('✅ PWA ইনস্টল করা যাবে');
+
+  const installBtn = document.createElement('button');
+  installBtn.innerHTML = '<i class="fa-solid fa-download"></i> অ্যাপ ইনস্টল করুন';
+  installBtn.className = 'fixed bottom-4 right-4 z-[999] bg-emerald-600 text-white px-4 py-2 rounded-full shadow-xl font-bold text-sm hidden';
+  installBtn.id = 'pwa-install-btn';
+
+  document.body.appendChild(installBtn);
+  installBtn.classList.remove('hidden');
+
+  installBtn.addEventListener('click', async () => {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+
+      if (outcome === 'accepted') {
+        installBtn.remove();
       }
-    });
-});
 
+      deferredPrompt = null;
+    }
+  });
+});
+</script>
+
+<script>
 // ═══════════════════ শিক্ষক লগইন মডাল ওপেন/ক্লোজ ═══════════════════
 window.showTeacherLogin = function() {
     const modal = document.getElementById('teacher-login-modal');
