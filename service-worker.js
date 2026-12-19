@@ -14,7 +14,7 @@ firebase.initializeApp({
   storageBucket: "jamiah-shekh-abdullah-ac26f.firebasestorage.app",
   messagingSenderId: "887737942420",
   appId: "1:887737942420:web:82b31ae0c1578be0150f81"
-)};
+});
 
 const messaging = firebase.messaging();
 
