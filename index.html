@@ -4045,29 +4045,49 @@ header button {
     </div>
 </div>
 
+
 <!-- ═══════════════════ PENDING APPROVAL SCREEN ═══════════════════ -->
-<div id="pending-screen" class="fixed inset-0 bg-gradient-to-br from-amber-900 via-amber-800 to-amber-900 z-[240] items-center justify-center p-4 hidden" style="width:100vw; height:100vh; top:0; left:0;">
+<div id="pending-screen" class="fixed inset-0 bg-gradient-to-br from-emerald-900 via-emerald-800 to-emerald-900 z-[240] items-center justify-center p-4 hidden" style="width:100vw; height:100vh; top:0; left:0;">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
-        <div class="bg-amber-600 text-white p-6 text-center">
-            <i class="fa-solid fa-hourglass-half text-5xl mb-3"></i>
-            <h2 class="text-xl font-bold">অনুমোদনের অপেক্ষা</h2>
+
+        <div class="bg-emerald-600 text-white p-6 text-center">
+            <i class="fa-solid fa-circle-check text-5xl mb-3"></i>
+            <h2 class="text-xl font-bold">কার্ড নম্বর সফলভাবে যাচাই হয়েছে</h2>
+            <p class="text-sm text-emerald-100 mt-2">আপনার পরিচয় যাচাইয়ের ধাপ সম্পন্ন হয়েছে।</p>
         </div>
+
         <div class="p-6 space-y-4 text-center">
-            <p class="text-sm text-slate-700">
-                আপনার কার্ড নম্বর <strong class="font-mono text-emerald-700" id="pending-card-display"></strong> যাচাই করা হয়েছে ✅
-            </p>
-            <p class="text-sm text-slate-700">
-                এখন এডমিন আপনাকে কোন জামাতের দায়িত্ব দেবেন সেটা নির্ধারণ করবেন। <strong>তিনি অনুমোদন দিলে আপনি ঢুকতে পারবেন।</strong>
-            </p>
+
+            <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-4">
+                <p class="text-xs text-emerald-700 mb-1">আপনার কার্ড নম্বর</p>
+                <p class="text-xl font-bold font-mono text-emerald-800" id="pending-card-display"></p>
+            </div>
+
+            <div class="bg-amber-50 border border-amber-200 rounded-lg p-4 text-left">
+                <h3 class="font-bold text-amber-800 mb-2">
+                    <i class="fa-solid fa-clock"></i>
+                    এডমিনের অনুমোদনের অপেক্ষায়
+                </h3>
+                <p class="text-sm text-amber-900 leading-6">
+                    আপনার লগইন অনুরোধটি এডমিনের কাছে পাঠানো হয়েছে।
+                    এডমিন আপনার দায়িত্ব/জামাত নির্ধারণ করে অনুমোদন দিলে
+                    আপনি শিক্ষক পোর্টালে প্রবেশ করতে পারবেন।
+                </p>
+            </div>
+
             <div class="bg-blue-50 border border-blue-200 rounded-lg p-3 text-left">
                 <p class="text-xs text-blue-900">
                     <i class="fa-solid fa-info-circle"></i>
-                    এডমিনকে জানান আপনার কার্ড নম্বর: <strong id="pending-card-share"></strong>
+                    এডমিনকে জানান আপনার কার্ড নম্বর:
+                    <strong id="pending-card-share"></strong>
                 </p>
             </div>
-            <button onclick="doLogout()" class="w-full py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold rounded-lg transition">
-                <i class="fa-solid fa-sign-out-alt"></i> লগআউট করুন
-            </button>
+
+            <p class="text-sm text-slate-500">
+                অনুগ্রহ করে অনুমোদনের জন্য অপেক্ষা করুন।
+                অনুমোদন সম্পন্ন হলে আবার লগইন করুন।
+            </p>
+
         </div>
     </div>
 </div>
@@ -61456,6 +61476,21 @@ window.switchTpTab = async function(tab) {
                 
                 <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 mb-4">
                     <h3 class="font-bold text-sm text-slate-800 mb-3"><i class="fa-solid fa-calendar-days text-blue-600"></i> ক্লাস রুটিন</h3>
+                    <div class="mb-3">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">
+                            <i class="fa-solid fa-calendar-check text-blue-600"></i>
+                            শিক্ষাবর্ষ নির্বাচন করুন
+                        </label>
+                        <select id="tp-routine-year"
+                                onchange="window.changeTpRoutineYear(this.value)"
+                                class="w-full rounded-lg border border-slate-300 p-2.5 text-sm font-medium bg-white">
+                            ${academicYears.map(y => `
+                                <option value="${y.name}" ${y.name === getCurrentYear() ? 'selected' : ''}>
+                                    ${y.name}${y.isCurrent ? ' (বর্তমান)' : ''}
+                                </option>
+                            `).join('')}
+                        </select>
+                    </div>
                     <div class="flex flex-wrap gap-2">
                         <button onclick="switchTpRoutineSub('my')" id="tp-rt-sub-my" class="flex-1 md:flex-none px-4 py-2 rounded-lg text-sm font-bold transition bg-blue-600 text-white shadow-md">
                             <i class="fa-solid fa-user"></i> আমার ক্লাস রুটিন
@@ -62484,6 +62519,17 @@ window.switchTpPolicyTab = async function(type) {
 // ═══════════════════════════════════════════════════════════════
 
 window._tpRoutineState = { sub: 'my', teacherName: '' };
+// শিক্ষক পোর্টালের রুটিনের শিক্ষাবর্ষ পরিবর্তন
+window.changeTpRoutineYear = function(year) {
+    if (!year) return;
+
+    routineState.academicYear = year;
+
+    // নির্বাচিত শিক্ষাবর্ষ অনুযায়ী রুটিন আবার লোড
+    window.switchTpRoutineSub(
+        window._tpRoutineState?.sub || 'my'
+    );
+};
 
 window.switchTpRoutineSub = async function(sub) {
     window._tpRoutineState.sub = sub;
@@ -62508,10 +62554,11 @@ window.switchTpRoutineSub = async function(sub) {
     wrap.innerHTML = `<div class="text-center py-10 text-slate-400"><i class="fa-solid fa-spinner fa-spin text-2xl mb-2"></i><p class="text-xs">রুটিন লোড হচ্ছে...</p></div>`;
 
     try {
-        // বর্তমান শিক্ষাবর্ষ নির্ধারণ
-        const year = getCurrentYear();
+        // ড্রপডাউন থেকে নির্বাচিত শিক্ষাবর্ষ নেওয়া
+        const year =
+            document.getElementById('tp-routine-year')?.value
+            || getCurrentYear();
 
-        // ★ আসল routineState-এ বছর সেট করতে হবে
         routineState.academicYear = year;
 
         // Firebase থেকে রুটিন লোড
@@ -65155,7 +65202,8 @@ window.loadGpProfileDue = async function() {
             onetimeDues = {
                 admissionForm: Number(student.admissionFormFee) || 0,
                 admissionFee: Number(student.admissionFee) || 0,
-                sessionFee: Number(student.sessionFee) || 0
+                sessionFee: Number(student.sessionFee) || 0,
+                firstMonthFood: Number(student.firstMonthFood) || 0
             };
         }
 
@@ -65227,13 +65275,19 @@ window.loadGpProfileDue = async function() {
 
         } else {
             // পুরোনো শিক্ষার্থীর তথ্য থেকে মাসিক প্রদেয়
-            const legacyMonthly = {
-                food: Number(student.monthlyFood) || 0,
-                salary: Number(student.monthlySalary) || 0,
-                hostel: Number(student.hostelFee) || 0,
-                electricity: 0,
-                iron: 0
-            };
+            const legacyMonthly =
+                typeof getStudentMonthlyDuesForMonth === 'function'
+                    ? getStudentMonthlyDuesForMonth(
+                        student,
+                        `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`
+                    )
+                    : {
+                        food: Number(student.monthlyFood) || 0,
+                        salary: Number(student.monthlySalary) || 0,
+                        hostel: Number(student.hostelFee) || 0,
+                        electricity: 0,
+                        iron: 0
+                    };
 
             const now = new Date();
             const currentMonth =
@@ -65939,50 +65993,85 @@ async function renderGpFees(container) {
 // ★ ডাটা লোডার
 // ═══════════════════════════════════════════════════════════════
 async function loadGpFeesData() {
-    const student = _guardianSession;
+    const student = window._guardianSession;
     const state = window._gpFeesState;
+
+    if (!student?.id || !state) return;
 
     try {
         const { collection, getDocs, query, where } = window.fbFuncs;
 
-        // ─── ১. এককালীন প্রদেয় ───
+        // ১. এককালীন প্রদেয়
         const onetimeQ = query(
             collection(window.fbDB, STUDENT_DUES_FS.ONETIME),
             where('studentDbId', '==', student.id)
         );
-        const onetimeSnap = await getDocs(onetimeQ);
-        let onetimeDues = {};
-        if (!onetimeSnap.empty) {
-            onetimeDues = onetimeSnap.docs[0].data().items || {};
-        } else {
-            onetimeDues = {
-                admissionForm: Number(student.admissionFormFee) || 0,
-                admissionFee:  Number(student.admissionFee)  || 0,
-                sessionFee:    Number(student.sessionFee)    || 0
-            };
-        }
 
-        // ─── ২. মাসিক প্রদেয় (সিলেক্ট করা মাসের) ───
+        const onetimeSnap = await getDocs(onetimeQ);
+
+        const autoOnetime = {
+            admissionForm: Number(student.admissionFormFee) || 0,
+            admissionFee: Number(student.admissionFee) || 0,
+            sessionFee: Number(student.sessionFee) || 0,
+            firstMonthFood: Number(student.firstMonthFood) || 0
+        };
+
+        const onetimeDues = {
+            ...autoOnetime,
+            ...(onetimeSnap.empty ? {} : (onetimeSnap.docs[0].data().items || {}))
+        };
+
+        // সংরক্ষিত মান শূন্য হলে শিক্ষার্থীর মূল তথ্য থেকে পূরণ
+        [
+            'admissionForm',
+            'admissionFee',
+            'sessionFee',
+            'firstMonthFood'
+        ].forEach(key => {
+            if (
+                Number(onetimeDues[key]) === 0 &&
+                autoOnetime[key] > 0
+            ) {
+                onetimeDues[key] = autoOnetime[key];
+            }
+        });
+
+        // ২. নির্বাচিত মাসের মাসিক প্রদেয়
         const monthlyQ = query(
             collection(window.fbDB, STUDENT_DUES_FS.MONTHLY),
             where('studentDbId', '==', student.id),
             where('yearMonth', '==', state.selectedMonth)
         );
-        const monthlySnap = await getDocs(monthlyQ);
-        let monthlyDues = {};
-        if (!monthlySnap.empty) {
-            monthlyDues = monthlySnap.docs[0].data().items || {};
-        } else {
-            monthlyDues = {
-                food:        Number(student.monthlyFood)   || 0,
-                salary:      Number(student.monthlySalary) || 0,
-                hostel:      Number(student.hostelFee)     || 0,
-                electricity: 0,
-                iron:        0
-            };
-        }
 
-        // ─── খণ্ডকালীন প্রদেয় লোড ───
+        const monthlySnap = await getDocs(monthlyQ);
+
+        // হিসাব বিভাগের একই মাসভিত্তিক ফি হিসাব ব্যবহার
+        const autoMonthly =
+            typeof getStudentMonthlyDuesForMonth === 'function'
+                ? getStudentMonthlyDuesForMonth(student, state.selectedMonth)
+                : {
+                    food: Number(student.monthlyFood) || 0,
+                    salary: Number(student.monthlySalary) || 0,
+                    hostel: Number(student.hostelFee) || 0,
+                    electricity: 0,
+                    iron: 0
+                };
+
+        const monthlyDues = {
+            ...autoMonthly,
+            ...(monthlySnap.empty ? {} : (monthlySnap.docs[0].data().items || {}))
+        };
+
+        ['food', 'salary', 'hostel'].forEach(key => {
+            if (
+                Number(monthlyDues[key]) === 0 &&
+                Number(autoMonthly[key]) > 0
+            ) {
+                monthlyDues[key] = autoMonthly[key];
+            }
+        });
+
+        // ৩. খণ্ডকালীন প্রদেয়
         const partialQ = query(
             collection(window.fbDB, 'studentDuesPartial'),
             where('studentDbId', '==', student.id),
@@ -65990,13 +66079,12 @@ async function loadGpFeesData() {
         );
 
         const partialSnap = await getDocs(partialQ);
-        let partialDues = {};
 
-        if (!partialSnap.empty) {
-            partialDues = partialSnap.docs[0].data().items || {};
-        }
+        const partialDues = partialSnap.empty
+            ? {}
+            : (partialSnap.docs[0].data().items || {});
 
-        // ─── ৩. সব পেমেন্ট ───
+        // ৪. অনুমোদিত সব পেমেন্ট
         const payQ = query(
             collection(window.fbDB, STUDENT_DUES_FS.PAYMENTS),
             where('studentDbId', '==', student.id)
@@ -66007,7 +66095,9 @@ async function loadGpFeesData() {
 
         paySnap.forEach(d => {
             const p = d.data();
-            const key = `${p.type}::${p.itemKey}::${p.yearMonth || ''}`;
+
+            const key =
+                `${p.type}::${p.itemKey}::${p.yearMonth || ''}`;
 
             if (!payments[key]) {
                 payments[key] = {
@@ -66023,10 +66113,10 @@ async function loadGpFeesData() {
             if (p.receiptNo) payments[key].receiptNo = p.receiptNo;
         });
 
-        // ─── ৪. প্রদেয় বাকি বার্তা লোড ───
+        // ৫. বকেয়া বার্তা
         const duesMessages = await loadGpDuesMessages();
 
-        // ─── ৫. সব ডাটা ক্যাশে সেভ ───
+        // ৬. ডাটা ক্যাশে
         state.data = {
             onetimeDues,
             monthlyDues,
@@ -66035,29 +66125,35 @@ async function loadGpFeesData() {
             duesMessages
         };
 
-        // ─── ৫. ৩টি বার আপডেট (মাসিক হিসাব) ───
+        // ৭. মাসিক মোট হিসাব
         const config = window._studentDuesConfig;
         const monthlyItems = config.monthly.items;
 
         let monthlyTotal = 0;
-        let monthlyPaid  = 0;
+        let monthlyPaid = 0;
 
         monthlyItems.forEach(item => {
-            const due = Number(monthlyDues[item.key] || 0);
+            const due = Number(monthlyDues[item.key]) || 0;
             monthlyTotal += due;
 
-            const payKey = `monthly::${item.key}::${state.selectedMonth}`;
+            const payKey =
+                `monthly::${item.key}::${state.selectedMonth}`;
+
             const pay = payments[payKey];
-            if (pay) monthlyPaid += Number(pay.amount) || 0;
+
+            if (pay) {
+                monthlyPaid += Number(pay.amount) || 0;
+            }
         });
 
         const monthlyDue = Math.max(0, monthlyTotal - monthlyPaid);
 
         const barsBox = document.getElementById('gp-fees-bars');
+
         if (barsBox) {
             barsBox.innerHTML = `
                 <div class="bg-indigo-50 border-2 border-indigo-300 rounded-xl p-3 text-center">
-                    <p class="text-[10px] font-bold text-indigo-800 mb-1 leading-tight">মোট ধার্যকৃত প্রদেয়</p>
+                    <p class="text-[10px] font-bold text-indigo-800 mb-1 leading-tight">মোট ধার্যকৃত প্রদেয়</p>
                     <p class="text-base md:text-lg font-bold text-indigo-900">৳${toBanglaNumber(monthlyTotal)}</p>
                 </div>
                 <div class="bg-emerald-50 border-2 border-emerald-300 rounded-xl p-3 text-center">
@@ -66065,35 +66161,31 @@ async function loadGpFeesData() {
                     <p class="text-base md:text-lg font-bold text-emerald-900">৳${toBanglaNumber(monthlyPaid)}</p>
                 </div>
                 <div class="bg-rose-50 border-2 border-rose-300 rounded-xl p-3 text-center">
-                    <p class="text-[10px] font-bold text-rose-800 mb-1 leading-tight">মোট বকেয়া</p>
+                    <p class="text-[10px] font-bold text-rose-800 mb-1 leading-tight">মোট বকেয়া</p>
                     <p class="text-base md:text-lg font-bold text-rose-900">৳${toBanglaNumber(monthlyDue)}</p>
                 </div>
             `;
         }
 
-        // ─── ৬. স্মার্ট মেসেজ ───
         renderGpFeesMessage(monthlyDue, monthlyTotal);
-
-        // ─── ৭. সিলেক্টর ───
         renderGpFeesSelector();
-
-        // ─── ৮. ট্যাব ───
         renderGpFeesTabs();
-
-        // ─── ৯. ট্যাব কনটেন্ট (পরবর্তী ধাপ) ───
         renderGpFeesTabContent();
 
     } catch (err) {
         console.error('❌ loadGpFeesData:', err);
+
         const content = document.getElementById('gp-fees-content');
+
         if (content) {
             content.innerHTML = `
                 <div class="bg-red-50 border border-red-200 rounded-lg p-4 text-center text-red-700 text-sm font-bold">
-                    <i class="fa-solid fa-triangle-exclamation"></i> ডাটা লোড ব্যর্থ: ${err.message}
+                    ডাটা লোড ব্যর্থ: ${err.message}
                 </div>`;
         }
     }
 }
+
 // ═══════════════════════════════════════════════════════════════
 // হেল্পার
 // ═══════════════════════════════════════════════════════════════
