@@ -15,7 +15,7 @@
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
   import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-  import { getFirestore, doc, getDoc, setDoc, collection, addDoc, updateDoc, deleteDoc, getDocs, query, where, serverTimestamp, onSnapshot, deleteField, orderBy, limit, increment, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getFirestore, doc, getDoc, setDoc, collection, addDoc, updateDoc, deleteDoc, getDocs, query, where, serverTimestamp, onSnapshot, deleteField, orderBy, limit, increment, arrayUnion, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
     import {
         getMessaging,
         isSupported,
@@ -254,7 +254,7 @@ const firebaseConfig = {
     signOut, onAuthStateChanged, doc, getDoc, setDoc,
     collection, addDoc, updateDoc, deleteDoc, getDocs,
     query, where, serverTimestamp, onSnapshot,
-    deleteField, orderBy, limit, increment, runTransaction,
+    deleteField, orderBy, limit, increment, arrayUnion, runTransaction,
     getMessaging,
     isSupported,
     getToken,
@@ -34082,7 +34082,7 @@ window.backToStudentMenu = function() {
 
 function renderStudentDeptView(container, deptKey, info) {
     // ★ এই বিভাগের জামাতের তালিকা
-    const classList = (configData?.classes || {})[deptKey] || [];
+    const classList = getClassesForDept(deptKey);
 
     if (classList.length === 0) {
         container.innerHTML = `
@@ -39699,9 +39699,45 @@ function getDeptNameByKey(key) {
 function getClassesForDept(dept) {
     if (dept === 'hifz') {
         return (configData?.hifzGroups || []).map(g => g.name);
-    } else {
-        return (configData?.classes || {})[dept] || [];
     }
+
+    const classesData = configData?.classes || {};
+
+    // প্রথমে সরাসরি বিভাগ-কী দিয়ে খুঁজি
+    let classes = classesData[dept];
+
+    if (Array.isArray(classes) && classes.length > 0) {
+        return classes;
+    }
+
+    // ★ নূরানী-নাযেরা বিভাগের বিকল্প কী খুঁজি
+    if (dept === 'noorani') {
+        const nooraniDept = (configData?.departments || [])
+            .find(d => /নূরানী|নাযেরা/.test(d.name || ''));
+
+        const possibleKeys = [
+            nooraniDept?.key,
+            'noorani',
+            'noorani_nazera',
+            'noorani-nazera',
+            'নূরানী-নাযেরা',
+            'নূরানী ও নাযেরা'
+        ].filter(Boolean);
+
+        const allClasses = [];
+
+        possibleKeys.forEach(key => {
+            const list = classesData[key];
+
+            if (Array.isArray(list)) {
+                allClasses.push(...list);
+            }
+        });
+
+        return [...new Set(allClasses)];
+    }
+
+    return Array.isArray(classes) ? classes : [];
 }
 
 // ★★★ গ্লোবাল ওভাররাইড: হিফযের গ্রুপগুলো যেন সব জায়গায় (ক্লাস হিসেবে) অটোমেটিক ধরা পড়ে ★★★
@@ -41112,27 +41148,59 @@ window.selectAdminClass = function(className) {
     adminClassSelectedClass = className;
     renderAdminClass();
 };
+
 window.addClassName = async function() {
     const deptKey = adminClassSelectedDept;
     const className = prompt('জামাতের নাম (আরবি + বাংলা):\nযেমন: مشكاة (মেশকাত)');
     if (!className) return;
+
     const cleanName = className.trim();
-    
+    if (!cleanName) return;
+
     if (!configData.classes) configData.classes = {};
-    if (!configData.classes[deptKey]) configData.classes[deptKey] = [];
-    
-    if (configData.classes[deptKey].includes(cleanName)) {
-        showToast('⚠️ এই জামাত ইতিমধ্যে আছে', 'warn');
-        return;
-    }
-    
-    configData.classes[deptKey].push(cleanName);
     if (!configData.books) configData.books = {};
-    if (!configData.books[cleanName]) configData.books[cleanName] = [];
-    
+
+    // ★ হিফয বিভাগের জন্য আলাদা গ্রুপ তালিকায় সেভ
+    if (deptKey === 'hifz') {
+        if (!configData.hifzGroups) configData.hifzGroups = [];
+
+        if (configData.hifzGroups.some(g => g.name === cleanName)) {
+            showToast('⚠️ এই জামাত ইতিমধ্যে আছে', 'warn');
+            return;
+        }
+
+        configData.hifzGroups.push({
+            id: 'hifz_' + Date.now(),
+            name: cleanName
+        });
+
+        // পুরোনো কোডের সঙ্গে সামঞ্জস্য
+        configData.classes.hifz =
+            configData.hifzGroups.map(g => g.name);
+
+    } else {
+        // ★ অন্যান্য বিভাগের আগের নিয়ম
+        if (!configData.classes[deptKey]) {
+            configData.classes[deptKey] = [];
+        }
+
+        if (configData.classes[deptKey].includes(cleanName)) {
+            showToast('⚠️ এই জামাত ইতিমধ্যে আছে', 'warn');
+            return;
+        }
+
+        configData.classes[deptKey].push(cleanName);
+    }
+
+    if (!configData.books[cleanName]) {
+        configData.books[cleanName] = [];
+    }
+
     await saveAdminConfig();
+
     adminClassSelectedClass = cleanName;
     renderAdminClass();
+
     showToast('✅ নতুন জামাত যোগ হয়েছে', 'success');
 };
 
@@ -41753,6 +41821,60 @@ let _adminStudentFilter = {
     className: '',
     search: ''
 };
+// শিক্ষার্থী স্থানান্তরের জন্য নির্বাচিত ID
+let selectedTransferStudents = new Set();
+
+// একজন শিক্ষার্থী নির্বাচন / বাতিল
+window.toggleAdminStudentSelection = function(id, checked) {
+    if (checked) {
+        selectedTransferStudents.add(id);
+    } else {
+        selectedTransferStudents.delete(id);
+    }
+};
+
+// বর্তমান ফিল্টারে প্রদর্শিত সবাইকে নির্বাচন
+window.selectFilteredAdminStudents = function() {
+    let filtered = studentsCache.slice();
+
+    if (_adminStudentFilter.academicYear) {
+        filtered = filtered.filter(s =>
+            s.academicYear === _adminStudentFilter.academicYear
+        );
+    }
+
+    if (_adminStudentFilter.dept) {
+        filtered = filtered.filter(s =>
+            s.dept === _adminStudentFilter.dept
+        );
+    }
+
+    if (_adminStudentFilter.className) {
+        filtered = filtered.filter(s =>
+            s.className === _adminStudentFilter.className
+        );
+    }
+
+    if (_adminStudentFilter.search) {
+        const q = _adminStudentFilter.search.toLowerCase();
+
+        filtered = filtered.filter(s =>
+            (s.name || '').toLowerCase().includes(q) ||
+            (s.guardian || '').toLowerCase().includes(q) ||
+            (s.studentId || '').toLowerCase().includes(q)
+        );
+    }
+
+    filtered.forEach(s => selectedTransferStudents.add(s.id));
+
+    renderAdminStudents();
+};
+
+// সব নির্বাচন বাতিল
+window.clearTransferSelection = function() {
+    selectedTransferStudents.clear();
+    renderAdminStudents();
+};
 
 async function renderAdminStudents() {
     const content = document.getElementById('adm-content');
@@ -41821,6 +41943,15 @@ async function renderAdminStudents() {
 
             rowsHTML += `
                 <tr class="border-b border-sky-100 odd:bg-white even:bg-sky-50 hover:bg-sky-100 transition">
+
+                    <td class="p-2 text-center">
+                        <input
+                            type="checkbox"
+                            ${selectedTransferStudents.has(s.id) ? 'checked' : ''}
+                            onchange="toggleAdminStudentSelection('${s.id}', this.checked)"
+                            class="w-4 h-4 cursor-pointer">
+                    </td>
+
                     <td class="p-2 text-center text-xs font-bold text-slate-500">${i + 1}</td>
                     <td class="p-2 text-sm font-bold">${s.name || '-'}</td>
                     <td class="p-2 text-xs">${s.guardian || '-'}</td>
@@ -41886,7 +42017,12 @@ async function renderAdminStudents() {
                             <i class="fa-solid fa-file-csv"></i>
                             <span class="hidden sm:inline">Export</span>
                         </button>
-
+                        <button onclick="document.getElementById('student-transfer-panel').classList.toggle('hidden')"
+                            title="শিক্ষার্থী স্থানান্তর"
+                            class="px-2 sm:px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-600 text-[11px] sm:text-xs font-semibold rounded-lg transition flex items-center gap-1 border border-blue-200">
+                            <i class="fa-solid fa-right-left"></i>
+                            <span class="hidden sm:inline">স্থানান্তর</span>
+                        </button>
                         <button onclick="deleteAllStudents()"
                             title="সব মুছুন"
                             class="px-2 sm:px-3 py-1.5 bg-red-100 hover:bg-red-200 text-red-700 text-[11px] sm:text-xs font-semibold rounded-lg transition flex items-center gap-1">
@@ -41941,7 +42077,91 @@ async function renderAdminStudents() {
                     </div>
                 </div>
             </div>
+            <!-- শিক্ষার্থী স্থানান্তর প্যানেল -->
+            <div id="student-transfer-panel"
+                class="hidden bg-blue-50 border border-blue-200 rounded-xl p-3 space-y-3">
 
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                    <div>
+                        <h3 class="font-bold text-sm text-blue-900">
+                            <i class="fa-solid fa-right-left"></i>
+                            শিক্ষার্থী স্থানান্তর
+                        </h3>
+                        <p class="text-[11px] text-blue-700">
+                            একজন, একাধিক অথবা সম্পূর্ণ জামাত নির্বাচন করতে পারবে।
+                        </p>
+                    </div>
+
+                    <span class="bg-blue-700 text-white rounded-full px-3 py-1 text-xs font-bold">
+                        নির্বাচিত: ${selectedTransferStudents.size} জন
+                    </span>
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+
+                    <button
+                        onclick="selectFilteredAdminStudents()"
+                        class="px-3 py-2 bg-blue-700 text-white rounded-lg text-xs font-bold">
+                        <i class="fa-solid fa-check-double"></i>
+                        প্রদর্শিত সবাই নির্বাচন
+                    </button>
+
+                    <button
+                        onclick="clearTransferSelection()"
+                        class="px-3 py-2 bg-white border border-slate-300 text-slate-700 rounded-lg text-xs font-bold">
+                        <i class="fa-solid fa-xmark"></i>
+                        নির্বাচন বাতিল
+                    </button>
+
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+
+                    <div>
+                        <label class="block text-xs font-bold mb-1">
+                            নতুন বিভাগ
+                        </label>
+
+                        <select
+                            id="transfer-target-dept"
+                            onchange="onTransferDeptChange()"
+                            class="w-full border rounded-lg p-2 text-sm bg-white">
+
+                            <option value="">বিভাগ নির্বাচন করুন</option>
+                            <option value="shariah">শরীয়াহ</option>
+                            <option value="hifz">হিফযুল কুরআন</option>
+                            <option value="noorani">নূরানী-নাযেরা</option>
+                            <option value="non_res">অনাবাসিক</option>
+
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold mb-1">
+                            নতুন জামাত
+                        </label>
+
+                        <select
+                            id="transfer-target-class"
+                            class="w-full border rounded-lg p-2 text-sm bg-white">
+
+                            <option value="">আগে বিভাগ নির্বাচন করুন</option>
+
+                        </select>
+                    </div>
+
+                </div>
+
+                <button
+                    onclick="transferSelectedStudents()"
+                    class="w-full bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg py-2.5 text-sm font-bold">
+
+                    <i class="fa-solid fa-right-left"></i>
+                    নির্বাচিত শিক্ষার্থীদের স্থানান্তর করুন
+
+                </button>
+
+            </div>
             <!-- ★ স্ট্যাটস কার্ড -->
             <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
                 ${Object.keys(deptNames).map(k => `
@@ -42018,6 +42238,9 @@ async function renderAdminStudents() {
                     <table class="w-full text-left text-sm border-collapse border border-sky-200 [&_tbody_td]:border [&_tbody_td]:border-sky-200" style="min-width:1100px;">
                         <thead class="bg-sky-100 text-sky-900 sticky top-0">
                             <tr>
+                                <th class="p-2 text-center border border-sky-200">
+                                    <i class="fa-solid fa-check-double text-sky-700"></i>
+                                </th>
                                 <th class="p-2 text-[11px] font-bold text-center w-10 border border-sky-200">#</th>
                                 <th class="p-2 text-[11px] font-bold border border-sky-200 whitespace-nowrap">নাম</th>
                                 <th class="p-2 text-[11px] font-bold border border-sky-200 whitespace-nowrap">অভিভাবক</th>
@@ -42048,7 +42271,217 @@ async function renderAdminStudents() {
         </div>
     `);
 }
+// স্থানান্তরের বিভাগ পরিবর্তন করলে জামাত লোড
+window.onTransferDeptChange = function() {
 
+    const dept = document.getElementById('transfer-target-dept').value;
+    const classSelect = document.getElementById('transfer-target-class');
+
+    classSelect.innerHTML =
+        '<option value="">জামাত নির্বাচন করুন</option>';
+
+    if (!dept) return;
+
+    const classes = getClassesForDept(dept);
+
+    classes.forEach(cls => {
+        const option = document.createElement('option');
+
+        option.value = cls;
+        option.textContent = cls;
+
+        classSelect.appendChild(option);
+    });
+
+    if (classes.length === 0) {
+        classSelect.innerHTML =
+            '<option value="">এই বিভাগে কোনো জামাত নেই</option>';
+    }
+};
+// =============================================
+// শিক্ষার্থী স্থানান্তর
+// =============================================
+
+window.transferSelectedStudents = async function() {
+
+    const selectedIds = Array.from(selectedTransferStudents);
+
+    if (selectedIds.length === 0) {
+        showToast('⚠️ আগে শিক্ষার্থী নির্বাচন করুন', 'warn');
+        return;
+    }
+
+    const targetDept =
+        document.getElementById('transfer-target-dept').value;
+
+    const targetClass =
+        document.getElementById('transfer-target-class').value;
+
+    if (!targetDept) {
+        showToast('⚠️ নতুন বিভাগ নির্বাচন করুন', 'warn');
+        return;
+    }
+
+    if (!targetClass) {
+        showToast('⚠️ নতুন জামাত নির্বাচন করুন', 'warn');
+        return;
+    }
+
+    const targetDeptNames = {
+        shariah: 'শরীয়াহ',
+        hifz: 'হিফযুল কুরআন',
+        noorani: 'নূরানী-নাযেরা',
+        non_res: 'অনাবাসিক'
+    };
+
+    const targetDeptName = targetDeptNames[targetDept] || targetDept;
+
+    const selectedStudents = studentsCache.filter(s =>
+        selectedIds.includes(s.id)
+    );
+
+    if (selectedStudents.length === 0) {
+        showToast('⚠️ নির্বাচিত শিক্ষার্থী পাওয়া যায়নি', 'warn');
+        return;
+    }
+
+    const alreadyThere = selectedStudents.filter(s =>
+        s.dept === targetDept && s.className === targetClass
+    );
+
+    const movingStudents = selectedStudents.filter(s =>
+        !(s.dept === targetDept && s.className === targetClass)
+    );
+
+    if (movingStudents.length === 0) {
+        showToast('ℹ️ সবাই ইতিমধ্যে এই বিভাগ ও জামাতে আছে', 'info');
+        return;
+    }
+
+    const confirmMessage =
+        `⚠️ শিক্ষার্থী স্থানান্তর নিশ্চিত করুন\n\n` +
+        `নির্বাচিত: ${selectedStudents.length} জন\n` +
+        `পরিবর্তন হবে: ${movingStudents.length} জন\n` +
+        `আগেই এই জামাতে আছে: ${alreadyThere.length} জন\n\n` +
+        `নতুন বিভাগ: ${targetDeptName}\n` +
+        `নতুন জামাত: ${targetClass}\n\n` +
+        `পুরোনো বকেয়া ও পরিশোধের হিসাব অক্ষত থাকবে।\n\n` +
+        `আপনি কি স্থানান্তর করতে চান?`;
+
+    if (!confirm(confirmMessage)) return;
+
+    const { doc, updateDoc, arrayUnion, serverTimestamp } = window.fbFuncs;
+
+    let successCount = 0;
+    const failedStudents = [];
+
+    showToast('⏳ শিক্ষার্থী স্থানান্তর হচ্ছে...', 'info');
+
+    for (const student of movingStudents) {
+
+        try {
+
+            const oldDept = student.dept || '';
+            const oldClass = student.className || '';
+
+            const historyEntry = {
+                fromDept: oldDept,
+                fromClass: oldClass,
+                toDept: targetDept,
+                toClass: targetClass,
+                date: new Date().toISOString(),
+                transferredBy: currentUser?.uid || 'admin'
+            };
+
+            // ভর্তি ফরম থেকে আসা শিক্ষার্থী
+            const isAdmission =
+                student.source === 'admission' ||
+                String(student.id).startsWith('admission_');
+
+            if (isAdmission) {
+
+                const formId =
+                    student.admissionFormId ||
+                    String(student.id).replace('admission_', '');
+
+                await updateDoc(
+                    doc(window.fbDB, 'admissionForms', formId),
+                    {
+                        dept: targetDept,
+                        'data.personal.nextClass': targetClass,
+                        transferHistory: arrayUnion(historyEntry),
+                        updatedAt: serverTimestamp()
+                    }
+                );
+
+            } else {
+
+                // ম্যানুয়াল শিক্ষার্থী
+                await updateDoc(
+                    doc(window.fbDB, 'students', student.id),
+                    {
+                        dept: targetDept,
+                        className: targetClass,
+                        transferHistory: arrayUnion(historyEntry),
+                        updatedAt: serverTimestamp()
+                    }
+                );
+            }
+
+            // Local cache আপডেট
+            student.dept = targetDept;
+            student.className = targetClass;
+
+            successCount++;
+
+            // সফল শিক্ষার্থী নির্বাচন থেকে বাদ
+            selectedTransferStudents.delete(student.id);
+
+        } catch (err) {
+
+            console.error(
+                'Student transfer failed:',
+                student.name,
+                err
+            );
+
+            failedStudents.push({
+                name: student.name,
+                error: err.message
+            });
+        }
+    }
+
+    // ক্যাশে সর্বশেষ ডাটা সংরক্ষণ
+    try {
+        localStorage.setItem(
+            'madrasa_students_cache',
+            JSON.stringify(studentsCache)
+        );
+    } catch (e) {
+        console.warn('Student cache update failed:', e);
+    }
+
+    await renderAdminStudents();
+
+    if (failedStudents.length === 0) {
+
+        showToast(
+            `✅ ${successCount} জন শিক্ষার্থী সফলভাবে স্থানান্তর হয়েছে`,
+            'success'
+        );
+
+    } else {
+
+        showToast(
+            `⚠️ ${successCount} জন স্থানান্তর হয়েছে, ${failedStudents.length} জন ব্যর্থ হয়েছে`,
+            'warn'
+        );
+
+        console.table(failedStudents);
+    }
+
+};
 // ★ নতুন ছাত্র (এডমিন)
 window.addAdminStudent = function () {
     openStudentFormModal(null);
@@ -45029,6 +45462,16 @@ window.rejectEditRequest = async function(idx) {
 // ═══════════════════ APPROVE / REJECT ═══════════════════
 let _approveTargetUser = null;
 
+function getTeacherDeptKey(deptName) {
+    const name = String(deptName || '').trim();
+
+    if (/নূরানী|নাযেরা/.test(name)) return 'noorani';
+    if (/অনাবাসিক/.test(name)) return 'non_res';
+    if (/শরীয়াহ|শরিয়াহ/.test(name)) return 'shariah';
+
+    return '';
+}
+
 window.approveUser = function(idx) {
     const u = adminPendingUsers[idx];
     if (!u) return;
@@ -45044,14 +45487,13 @@ window.approveUser = function(idx) {
     document.getElementById('ap-user-dept').textContent = u.dept || '---';
     
     // বিভাগ থেকে dept key বের করি
-    const deptKeyMap = { 'শরীয়াহ': 'shariah', 'নূরানী-নাযেরা': 'noorani', 'অনাবাসিক': 'non_res' };
-    const deptKey = deptKeyMap[u.dept] || 'shariah';
-    
+    const deptKey = getTeacherDeptKey(u.dept);
+
     // জামাতের তালিকা populate
     const classList = document.getElementById('ap-class-list');
     classList.innerHTML = '';
-    
-    const classes = (configData?.classes || {})[deptKey] || [];
+
+    const classes = deptKey ? getClassesForDept(deptKey) : [];
     if (classes.length === 0) {
         classList.innerHTML = '<p class="text-center text-slate-400 text-sm py-4">এই বিভাগে কোন জামাত নেই</p>';
     } else {
@@ -45089,8 +45531,14 @@ window.confirmApprove = async function() {
     }
     
     const u = _approveTargetUser;
-    const deptKeyMap = { 'শরীয়াহ': 'shariah', 'নূরানী-নাযেরা': 'noorani', 'অনাবাসিক': 'non_res' };
-    const deptKey = deptKeyMap[u.dept] || 'shariah';
+
+    // শিক্ষকের বিভাগের সঠিক Key নির্ধারণ
+    const deptKey = getTeacherDeptKey(u.dept);
+
+    if (!deptKey) {
+        showToast('❌ শিক্ষকের বিভাগ শনাক্ত করা যায়নি: ' + u.dept, 'error');
+        return;
+    }
     
     try {
         showToast('⏳ অনুমোদন করা হচ্ছে...', 'info');
@@ -80742,7 +81190,10 @@ async function renderStudentDuesPayment(container) {
                     <label class="block text-[10px] font-bold text-slate-600 mb-1">বিভাগ</label>
                     <select onchange="_studentDuesState.paymentDept=this.value; _studentDuesState.paymentClass=''; openStudentDuesPage('payment')" class="w-full rounded border border-slate-300 p-1.5 text-xs">
                         <option value="">সব বিভাগ</option>
-                        ${depts.map(d => `<option value="${d.key}" ${state.paymentDept === d.key ? 'selected' : ''}>${d.name}</option>`).join('')}
+                        ${depts.map(d => {
+                            const deptKey = d.key === 'nurani_najera' ? 'noorani' : d.key;
+                            return `<option value="${deptKey}" ${state.paymentDept === deptKey ? 'selected' : ''}>${d.name}</option>`;
+                        }).join('')}
                     </select>
                 </div>
                 <div>
@@ -81250,7 +81701,7 @@ async function renderStudentDuesPending(container) {
             <div class="bg-slate-50 rounded-lg p-3 mb-3 grid grid-cols-2 md:grid-cols-4 gap-2 border border-slate-200">
                 <div>
                     <label class="block text-[10px] font-bold text-slate-600 mb-1">বিভাগ</label>
-                    <select onchange="_studentDuesState.paymentDept=this.value; _studentDuesState.paymentClass=''; openStudentDuesPage('pending')" class="w-full rounded border border-slate-300 p-1.5 text-xs">
+                    <select onchange="_studentDuesState.paymentDept=(this.value === 'nurani_najera' ? 'noorani' : this.value); _studentDuesState.paymentClass=''; openStudentDuesPage('pending')" class="w-full rounded border border-slate-300 p-1.5 text-xs">
                         <option value="">সব বিভাগ</option>
                         ${depts.map(d => `<option value="${d.key}" ${state.paymentDept === d.key ? 'selected' : ''}>${d.name}</option>`).join('')}
                     </select>
@@ -81291,6 +81742,29 @@ async function renderStudentDuesPending(container) {
     await loadStudentDuesPendingTable();
 }
 
+// বিভাগ নামের ভিন্নতা মিলিয়ে শনাক্ত করা
+function isSameDuesDepartment(studentDept, selectedDept) {
+    const dept = String(studentDept || '').trim().toLowerCase();
+    const selected = String(selectedDept || '').trim().toLowerCase();
+
+    if (!selected) return true;
+
+    // নূরানী-নাযেরা বিভাগের বিকল্প নামগুলো
+    if (selected === 'noorani') {
+        return [
+            'noorani',
+            'noorani_nazera',
+            'noorani-nazera',
+            'নূরানী-নাযেরা',
+            'নূরানী ও নাযেরা',
+            'নূরানী ও নাযেরা বিভাগ',
+            'নূরানী নাযেরা'
+        ].some(name => dept === name.toLowerCase());
+    }
+
+    return dept === selected;
+}
+
 async function loadStudentDuesPendingTable() {
     const content = document.getElementById('student-dues-pending-content');
     const state = window._studentDuesState;
@@ -81306,7 +81780,10 @@ async function loadStudentDuesPendingTable() {
 
     // ছাত্র ফিল্টার
     let students = (studentsCache || []).filter(s => {
-        if (state.paymentDept && s.dept !== state.paymentDept) return false;
+        if (
+            state.paymentDept &&
+            !isSameDuesDepartment(s.dept, state.paymentDept)
+        ) return false;
         if (state.paymentClass && s.className !== state.paymentClass) return false;
         return !['বিদায়','বহিষ্কৃত','ভর্তির অনুপযুক্ত'].includes((s.remark?.type || '').trim());
     });
