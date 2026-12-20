@@ -43309,6 +43309,20 @@ window.onStudentFormDeptChange = function () {
     });
 };
 
+// বাংলা ও আরবি অঙ্ককে ইংরেজি সংখ্যায় রূপান্তর
+function studentFeeNumber(value) {
+    if (value === null || value === undefined || value === '') return 0;
+
+    const normalized = String(value)
+        .replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d))
+        .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+        .replace(/[,\u066C]/g, '')
+        .replace(/[^\d.-]/g, '');
+
+    const number = Number(normalized);
+    return Number.isFinite(number) ? number : 0;
+}
+
 window.saveStudentForm = async function () {
     // ★ Validation
     const name = document.getElementById('sfm-name').value.trim();
@@ -43379,12 +43393,12 @@ window.saveStudentForm = async function () {
             dept: dept,
             className: className,
             academicYear: academicYear,
-            admissionFee: document.getElementById('sfm-admissionFee').value.trim(),
-            firstMonthFood: document.getElementById('sfm-firstMonthFood').value.trim(),
-            sessionFee: document.getElementById('sfm-sessionFee').value.trim(),
-            monthlyFood: document.getElementById('sfm-monthlyFood').value.trim(),
-            hostelFee: document.getElementById('sfm-hostelFee').value.trim(),
-            monthlySalary: document.getElementById('sfm-monthlySalary').value.trim(),
+            admissionFee: studentFeeNumber(document.getElementById('sfm-admissionFee').value),
+            firstMonthFood: studentFeeNumber(document.getElementById('sfm-firstMonthFood').value),
+            sessionFee: studentFeeNumber(document.getElementById('sfm-sessionFee').value),
+            monthlyFood: studentFeeNumber(document.getElementById('sfm-monthlyFood').value),
+            hostelFee: studentFeeNumber(document.getElementById('sfm-hostelFee').value),
+            monthlySalary: studentFeeNumber(document.getElementById('sfm-monthlySalary').value),
             updatedAt: serverTimestamp()
         };
 
@@ -79288,7 +79302,8 @@ window._studentDuesConfig = {
         items: [
             { key: 'admissionForm',  label: 'ভর্তি ফরম',  amount: 0, required: true,  isSystem: false },
             { key: 'admissionFee',   label: 'ভর্তি ফি',    amount: 0, required: true,  isSystem: false },
-            { key: 'sessionFee',     label: 'সেশন ফি',      amount: 0, required: true,  isSystem: false }
+            { key: 'sessionFee',     label: 'সেশন ফি',      amount: 0, required: true,  isSystem: false },
+            { key: 'firstMonthFood', label: '১ম মাসের খোরাকী', amount: 0, required: true, isSystem: false }
         ]
     },
     monthly: {
@@ -79356,6 +79371,22 @@ async function loadStudentDuesConfig() {
             if (data.onetime?.items) {
                 window._studentDuesConfig.onetime.items =
                     data.onetime.items;
+            }
+
+            // পুরোনো Firebase কনফিগে ১ম মাসের খোরাকী না থাকলে যোগ হবে
+            const hasFirstMonthFood = window._studentDuesConfig.onetime.items
+                .some(item => item.key === 'firstMonthFood');
+
+            if (!hasFirstMonthFood) {
+                window._studentDuesConfig.onetime.items.push({
+                    key: 'firstMonthFood',
+                    label: '১ম মাসের খোরাকী',
+                    amount: 0,
+                    required: true,
+                    isSystem: false
+                });
+
+                await saveStudentDuesConfig();
             }
 
             if (data.monthly?.items) {
@@ -80038,7 +80069,10 @@ async function renderStudentDuesInfo(container) {
     const state = window._studentDuesState;
     const config = window._studentDuesConfig;
     const depts = configData?.departments || [];
-
+    // প্রদেয় পাতার জন্য Firestore থেকে সর্বশেষ ছাত্রের তথ্য লোড
+    if (navigator.onLine && typeof loadStudentsFromFirestore === 'function') {
+        await loadStudentsFromFirestore();
+    }
     // ডিফল্ট শিক্ষাবর্ষ
     if (!state.infoAcademicYear) {
         state.infoAcademicYear = getCurrentYear() || '';
@@ -80234,35 +80268,76 @@ async function loadStudentDuesData(studentsList) {
         }
 
         // ★★★ ২. অটো-লোড লজিক (এককালীন ও মাসিক) ★★★
-        const currentMonth = new Date().toISOString().slice(0, 7);
-        
+        const currentMonth = new Date().toISOString().slice(0, 7);      
+
         studentsList.forEach(student => {
-            // ─── এককালীন অটো-লোড ───
-            if (!result.onetime[student.id]) {
-                result.onetime[student.id] = {
-                    studentDbId: student.id,
-                    items: {
-                        admissionForm: Number(student.admissionFormFee) || 0,
-                        admissionFee: Number(student.admissionFee) || 0,
-                        sessionFee: Number(student.sessionFee) || 0,
-                        _isAutoLoaded: true
-                    }
-                };
+            // ─── এককালীন প্রদেয় ───
+            const autoOnetime = {
+                admissionForm: studentFeeNumber(student.admissionFormFee),
+                admissionFee: studentFeeNumber(student.admissionFee),
+                sessionFee: studentFeeNumber(student.sessionFee),
+                firstMonthFood: studentFeeNumber(student.firstMonthFood)
+            };
+
+            const savedOnetime = result.onetime[student.id]?.items || {};
+
+            // আগে সেভ করা টাকা থাকলে সেটি থাকবে।
+            // ম্যানুয়াল শিক্ষার্থীর ক্ষেত্রে শূন্য থাকলে শিক্ষার্থীর তথ্য থেকে আসবে।
+            const mergedOnetime = { ...savedOnetime };
+            [
+                'admissionForm',
+                'admissionFee',
+                'sessionFee',
+                'firstMonthFood'
+            ].forEach(key => {
+                if (
+                    Number(mergedOnetime[key]) === 0 &&
+                    Number(autoOnetime[key]) > 0
+                ) {
+                    mergedOnetime[key] = Number(autoOnetime[key]);
+                }
+            });
+
+            result.onetime[student.id] = {
+                ...(result.onetime[student.id] || {}),
+                studentDbId: student.id,
+                items: {
+                    ...autoOnetime,
+                    ...mergedOnetime,
+                    _isAutoLoaded: true
+                }
+            };
+
+            // ─── মাসিক প্রদেয় ───
+            if (!result.monthly[student.id]) {
+                result.monthly[student.id] = {};
             }
-            
-            // ─── মাসিক অটো-লোড ───
-            if (!result.monthly[student.id]) result.monthly[student.id] = {};
-            if (!result.monthly[student.id][currentMonth]) {
-                result.monthly[student.id][currentMonth] = {
-                    studentDbId: student.id,
-                    yearMonth: currentMonth,
-                    items: {
-                        ...getStudentMonthlyDuesForMonth(student, currentMonth),
-                        _isAutoLoaded: true
-                    }
-                };
-            }
-            // খন্ডকালীন ডাটার জন্য অটো-লোড নেই, কারণ এটি হাতে সেট করতে হয়।
+
+            const currentMonth = new Date().toISOString().slice(0, 7);
+            const autoMonthly = getStudentMonthlyDuesForMonth(student, currentMonth);
+
+            const savedMonthly = result.monthly[student.id][currentMonth]?.items || {};
+            const mergedMonthly = { ...savedMonthly };
+
+            ['food', 'salary', 'hostel'].forEach(key => {
+                if (
+                    Number(mergedMonthly[key]) === 0 &&
+                    Number(autoMonthly[key]) > 0
+                ) {
+                    mergedMonthly[key] = Number(autoMonthly[key]);
+                }
+            });
+
+            result.monthly[student.id][currentMonth] = {
+                ...(result.monthly[student.id][currentMonth] || {}),
+                studentDbId: student.id,
+                yearMonth: currentMonth,
+                items: {
+                    ...autoMonthly,
+                    ...mergedMonthly,
+                    _isAutoLoaded: true
+                }
+            };
         });
 
     } catch (err) {
@@ -81253,7 +81328,33 @@ async function loadStudentDuesPendingTable() {
         } else if (isPartial) {
             studentDues = duesData.partial?.[s.id]?.[monthKey]?.items || {};
         } else {
-            studentDues = duesData.monthly[s.id]?.[monthKey]?.items || {};
+            // আগে সেভ করা মাসিক প্রদেয়
+            const savedMonthlyDues =
+                duesData.monthly[s.id]?.[monthKey]?.items;
+
+            // ছাত্রের তথ্য ও ফি-ইতিহাস থেকে অটো প্রদেয়
+            const autoMonthlyDues =
+                getStudentMonthlyDuesForMonth(s, monthKey);
+
+            if (s.source === 'manual') {
+                studentDues = {
+                    ...autoMonthlyDues,
+                    ...(savedMonthlyDues || {})
+                };
+
+                // সেভ করা তথ্য শূন্য হলে অটো ফি ব্যবহার
+                ['food', 'salary', 'hostel'].forEach(key => {
+                    if (
+                        Number(studentDues[key]) === 0 &&
+                        Number(autoMonthlyDues[key]) > 0
+                    ) {
+                        studentDues[key] = autoMonthlyDues[key];
+                    }
+                });
+            } else {
+                studentDues =
+                    savedMonthlyDues || autoMonthlyDues;
+            }
         }
         
         const pendingItems = [];
@@ -81346,9 +81447,9 @@ function getStudentMonthlyDuesForMonth(student, monthKey) {
     const fee = selectedFee || student;
 
     return {
-        food: Number(fee.monthlyFood) || 0,
-        salary: Number(fee.monthlySalary) || 0,
-        hostel: Number(fee.hostelFee) || 0,
+        food: studentFeeNumber(fee.monthlyFood),
+        salary: studentFeeNumber(fee.monthlySalary),
+        hostel: studentFeeNumber(fee.hostelFee),
         electricity: 0,
         iron: 0
     };
@@ -81410,11 +81511,22 @@ async function loadStudentDuesPaymentTable() {
         } else {
             // আগে সেভ করা মাসের প্রদেয় থাকলে সেটিই ব্যবহার হবে
             const savedMonthlyDues = duesData.monthly[s.id]?.[monthKey]?.items;
+            const autoMonthlyDues = getStudentMonthlyDuesForMonth(s, monthKey);
 
-            // সেভ না থাকলে ফি-পরিবর্তনের ইতিহাস থেকে হিসাব হবে
-            studentDues = savedMonthlyDues
-                ? savedMonthlyDues
-                : getStudentMonthlyDuesForMonth(s, monthKey);
+            if (s.source === 'manual') {
+                studentDues = { ...autoMonthlyDues, ...(savedMonthlyDues || {}) };
+
+                ['food', 'salary', 'hostel'].forEach(key => {
+                    if (
+                        Number(studentDues[key]) === 0 &&
+                        Number(autoMonthlyDues[key]) > 0
+                    ) {
+                        studentDues[key] = autoMonthlyDues[key];
+                    }
+                });
+            } else {
+                studentDues = savedMonthlyDues || autoMonthlyDues;
+            }
         }
 
         
@@ -81758,16 +81870,36 @@ async function calculateMonthlyDues() {
     let totalOverpaid = 0;
 
     activeStudents.forEach(s => {
-        let studentDues = duesMap[s.id];
-        if (!studentDues || Object.keys(studentDues).length === 0) {
-            // ★★★ ফিক্স: ডাটাবেসে না থাকলে ছাত্র ডাটা থেকে অটো ★★★
+
+        // সেভ করা মাসিক প্রদেয়
+        const savedMonthlyDues = duesMap[s.id] || {};
+
+        // ফি-ইতিহাসসহ ছাত্রের তথ্য থেকে অটো প্রদেয়
+        const autoMonthlyDues =
+            getStudentMonthlyDuesForMonth(s, currentMonth);
+
+        let studentDues;
+
+        if (s.source === 'manual') {
             studentDues = {
-                food: Number(s.monthlyFood) || 0,
-                salary: Number(s.monthlySalary) || 0,
-                hostel: Number(s.hostelFee) || 0,
-                electricity: 0,
-                iron: 0
+                ...autoMonthlyDues,
+                ...savedMonthlyDues
             };
+
+            // সেভ করা ফি শূন্য হলে অটো ফি ব্যবহার
+            ['food', 'salary', 'hostel'].forEach(key => {
+                if (
+                    Number(studentDues[key]) === 0 &&
+                    Number(autoMonthlyDues[key]) > 0
+                ) {
+                    studentDues[key] = autoMonthlyDues[key];
+                }
+            });
+        } else {
+            studentDues =
+                Object.keys(savedMonthlyDues).length > 0
+                    ? savedMonthlyDues
+                    : autoMonthlyDues;
         }
 
         const studentPaid = paidMap[s.id] || {};
