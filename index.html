@@ -1137,6 +1137,129 @@ body { font-family: 'Hind Siliguri', 'Amiri', sans-serif; background-color: #f8f
     font-weight: 600;
 }
 
+/* ═══════════════════════════════════════
+   মার্কশিট: শুধু মোবাইলের জন্য Responsive
+   ═══════════════════════════════════════ */
+
+@media screen and (max-width: 640px) {
+
+    /* মার্কশিট A4 নির্দিষ্ট প্রস্থ থেকে মোবাইল প্রস্থে আসবে */
+    .marksheet-page {
+        width: 100% !important;
+        min-width: 0 !important;
+        min-height: auto !important;
+        height: auto !important;
+        max-height: none !important;
+        padding: 10px 7px !important;
+        margin: 0 auto !important;
+        overflow: visible !important;
+        box-sizing: border-box !important;
+    }
+
+    /* মার্কশিটের বাইরের জায়গা */
+    #marksheet-preview-modal {
+        padding: 6px !important;
+    }
+
+    #marksheet-preview-modal > div {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+    }
+
+    /* প্রিভিউয়ের ভেতরের প্যাডিং */
+    #marksheet-preview-modal .ms-preview-content {
+        padding: 6px !important;
+    }
+
+    /* নম্বরের টেবিল */
+    .marksheet-page .ms-marks-table {
+        width: 100% !important;
+        table-layout: fixed !important;
+        font-size: 9px !important;
+    }
+
+    .marksheet-page .ms-marks-table th,
+    .marksheet-page .ms-marks-table td {
+        padding: 4px 2px !important;
+        font-size: 9px !important;
+        line-height: 1.35 !important;
+        overflow-wrap: anywhere !important;
+        word-break: normal !important;
+    }
+
+    /* ৭টি কলামের প্রস্থ */
+    .marksheet-page .ms-marks-table th:nth-child(1) {
+        width: 5% !important;
+    }
+
+    .marksheet-page .ms-marks-table th:nth-child(2) {
+        width: 35% !important;
+    }
+
+    .marksheet-page .ms-marks-table th:nth-child(n+3) {
+        width: 12% !important;
+    }
+
+    /* দীর্ঘ বিষয়/কিতাবের নাম */
+    .marksheet-page .ms-cell-subject {
+        font-size: 9px !important;
+        line-height: 1.4 !important;
+        overflow-wrap: anywhere !important;
+    }
+
+    /* শিক্ষার্থী পরিচিতির টেবিল */
+    .marksheet-page .ms-info-table-4col td,
+    .marksheet-page .ms-scale-table-4col td {
+        padding: 4px 3px !important;
+        font-size: 9px !important;
+        overflow-wrap: anywhere !important;
+    }
+
+    /* ফলাফলের সারাংশ */
+    .marksheet-page .ms-summary-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 5px !important;
+    }
+
+    .marksheet-page .ms-summary-box {
+        padding: 6px 3px !important;
+        min-width: 0 !important;
+    }
+
+    .marksheet-page .ms-summary-label {
+        font-size: 9px !important;
+    }
+
+    .marksheet-page .ms-summary-value {
+        font-size: 12px !important;
+    }
+
+    /* স্বাক্ষর */
+    .marksheet-page .ms-signatures {
+        gap: 5px !important;
+        margin-top: 22px !important;
+        flex-wrap: wrap !important;
+    }
+
+    .marksheet-page .ms-sig-label {
+        font-size: 9px !important;
+    }
+
+    /* হেডার */
+    .marksheet-page .ms-madrasa-ar {
+        font-size: 17px !important;
+    }
+
+    .marksheet-page .ms-madrasa-bn {
+        font-size: 14px !important;
+    }
+
+    .marksheet-page .ms-address {
+        font-size: 9px !important;
+    }
+}
+
 /* ★★★ আপডেটেড প্রিন্ট মিডিয়া — ১ পেইজ নিশ্চিত করতে ★★★ */
 @media print {
     @page {
@@ -2954,7 +3077,21 @@ header button {
 #tp-dynamic-content .grid > button.tp-dues-toggle-btn i {
     color: inherit !important;
 }
+/* শিক্ষক পোর্টালের জরুরি নোটিশ চলমান অ্যানিমেশন */
+@keyframes tpNoticeMarquee {
+    0% {
+        transform: translateX(100%);
+    }
+    100% {
+        transform: translateX(-100%);
+    }
+}
 
+.tp-notice-marquee {
+    display: inline-block;
+    animation: tpNoticeMarquee 14s linear infinite;
+    will-change: transform;
+}
 </style>
     <!-- ★★★ ঠিক এখানে বসান (</head> এর ঠিক আগে) ★★★ -->
     <script>
@@ -33753,7 +33890,7 @@ window.renderTeacherSpecialPage = function(container, sub) {
     }
     else if (sub === 'plan') {
         // ★ শিক্ষক প্ল্যান ক্যালকুলেশন
-        const countStudents = (dept, keyword) => (studentsCache||[]).filter(s => s.dept===dept && (!keyword || s.className.includes(keyword))).length;
+        const countStudents = (dept, keyword) => (studentsCache||[]).filter(s => sameDept(s.dept, dept) && (!keyword || s.className.includes(keyword))).length;
         
         // ১. হিফয (প্রতি ১৬ জনে ১ জন)
         let hifzStudents = countStudents('hifz');
@@ -33928,6 +34065,121 @@ let studentsLoaded = false;          // একবার load হলে আর lo
 let _currentStudentClass = '';       // বর্তমান জামাত/গ্রুপ (sub-sub tab)
 
 
+// ============================================================
+// ★ GLOBAL DEPARTMENT NORMALIZER
+// সব বিভাগকে একটি নির্দিষ্ট canonical key-তে রূপান্তর করবে
+// ============================================================
+
+function normalizeDeptKey(value) {
+    if (value === null || value === undefined) return '';
+
+    const raw = String(value).trim().toLowerCase();
+
+    // বাংলা ও ইংরেজি বিভাগের নামের ভিন্নতা একীভূত
+    const compact = raw
+        .replace(/[\s_\-–—./()]+/g, '')
+        .replace(/[।,:;]+/g, '');
+
+    const nooraniAliases = [
+        'noorani',
+        'nooraninazera',
+        'nooraninajera',
+        'nuraninajera',
+        'nuraninazera',
+        'নূরানীনাযেরা',
+        'নূরানীওনাযেরা',
+        'নূরানীওনাযেরাবিভাগ',
+        'নূরানী-নাযেরা',
+        'নূরানীনাযেরাবিভাগ'
+    ];
+
+    if (nooraniAliases.includes(compact)) {
+        return 'noorani';
+    }
+
+    const shariahAliases = [
+        'shariah',
+        'শরীয়াহ',
+        'শরীয়াহ',
+        'শরিয়াহ'
+    ];
+
+    if (shariahAliases.includes(compact)) {
+        return 'shariah';
+    }
+
+    const nonResAliases = [
+        'nonres',
+        'nonresident',
+        'অনাবাসিক'
+    ];
+
+    if (nonResAliases.includes(compact)) {
+        return 'non_res';
+    }
+
+    const hifzAliases = [
+        'hifz',
+        'hifzulquran',
+        'হিফয',
+        'হিফযুলকুরআন'
+    ];
+
+    if (hifzAliases.includes(compact)) {
+        return 'hifz';
+    }
+
+    // অন্য বিভাগের মূল কী অপরিবর্তিত থাকবে
+    return raw;
+}
+
+
+// ★ দুটি বিভাগ একই কি না
+function sameDept(deptA, deptB) {
+    const a = normalizeDeptKey(deptA);
+    const b = normalizeDeptKey(deptB);
+
+    if (!a || !b) return false;
+
+    return a === b;
+}
+
+
+// ★ শিক্ষার্থীর রেকর্ডে বিভাগ স্বাভাবিক করা
+function normalizeStudentDept(student) {
+    if (!student || typeof student !== 'object') {
+        return student;
+    }
+
+    return {
+        ...student,
+        dept: normalizeDeptKey(student.dept)
+    };
+}
+
+
+// ★ পুরোনো assignment key-সহ শিক্ষকের নাম বের করা
+function getAssignedTeachersForClass(dept, className) {
+    const assignments = configData?.assignments || {};
+
+    const result = [];
+
+    Object.entries(assignments).forEach(([key, names]) => {
+        const parts = key.split('::');
+
+        if (parts.length !== 2) return;
+
+        const sameDepartment = sameDept(parts[0], dept);
+        const sameClass = parts[1] === className;
+
+        if (sameDepartment && sameClass && Array.isArray(names)) {
+            result.push(...names);
+        }
+    });
+
+    return [...new Set(result)];
+}
+
 // ★ শিক্ষার্থী লোড (Firestore) — Promise-based shared loading
 async function loadStudentsFromFirestore() {
 
@@ -33956,7 +34208,7 @@ async function loadStudentsFromFirestore() {
                     const parsed = JSON.parse(cached);
 
                     if (Array.isArray(parsed)) {
-                        studentsCache = parsed;
+                        studentsCache = parsed.map(normalizeStudentDept);
                         studentsLoaded = true;
                         hasValidCache = true;
                         console.log('📦 Students loaded from cache');
@@ -34061,7 +34313,7 @@ async function loadStudentsFromFirestore() {
                     const freshStudents = [
                         ...manualStudents,
                         ...admittedStudents
-                    ];
+                    ].map(normalizeStudentDept);
 
                     freshStudents.sort((a, b) => {
                         const d = (a.dept || '').localeCompare(b.dept || '');
@@ -34128,27 +34380,32 @@ async function loadStudentsFromFirestore() {
     }
 }
 
-
 // ★ শিক্ষক nào কোন জামাত দেখতে পারবে (assignment থেকে)
 function getTeacherAllowedClasses() {
-    if (currentUserData?.role === 'admin') return null; // এডমিন সব দেখবে
+    if (currentUserData?.role === 'admin') return null;
     if (currentUserData?.role !== 'teacher') return [];
 
     const myName = currentUserData.teacherName || currentUserData.name;
     const assignments = configData?.assignments || {};
     const allowed = new Set();
 
-    Object.keys(assignments).forEach(key => {
-        if ((assignments[key] || []).includes(myName)) {
-            // key = "dept::className"
-            const parts = key.split('::');
-            if (parts.length === 2) {
-                allowed.add(parts[0] + '::' + parts[1]);
-            }
+    Object.entries(assignments).forEach(([key, names]) => {
+
+        if (!Array.isArray(names) || !names.includes(myName)) {
+            return;
         }
+
+        const parts = key.split('::');
+
+        if (parts.length !== 2) return;
+
+        const dept = normalizeDeptKey(parts[0]);
+        const className = parts[1];
+
+        allowed.add(dept + '::' + className);
     });
 
-    return Array.from(allowed); // যেমন: ['shariah::مشكاة (মেশকাত)', ...]
+    return Array.from(allowed);
 }
 
 // ★ শিক্ষক এই জামাত দেখতে পারবে কি?
@@ -34157,7 +34414,9 @@ function canTeacherSeeClass(deptKey, className) {
     if (currentUserData?.role !== 'teacher') return false;
 
     const allowed = getTeacherAllowedClasses();
-    return allowed.includes(deptKey + '::' + className);
+    const normalizedKey = normalizeDeptKey(deptKey);
+
+    return allowed.includes(normalizedKey + '::' + className);
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -34688,14 +34947,18 @@ function renderStudentAllView(container, info) {
     let baseList = studentsCache;
     if (currentUserData?.role === 'teacher') {
         const allowed = getTeacherAllowedClasses();
-        baseList = baseList.filter(s => allowed.includes(s.dept + '::' + s.className));
+        baseList = baseList.filter(s =>
+            allowed.includes(normalizeDeptKey(s.dept) + '::' + s.className)
+        );
     }
 
     // ★ ফিল্টার apply
     let filtered = baseList.slice();
 
     if (_allStudentsFilter.dept) {
-        filtered = filtered.filter(s => s.dept === _allStudentsFilter.dept);
+        filtered = filtered.filter(s =>
+            sameDept(s.dept, _allStudentsFilter.dept)
+        );
     }
     if (_allStudentsFilter.jela) {
         filtered = filtered.filter(s => extractJela(s.address) === _allStudentsFilter.jela);
@@ -34862,52 +35125,87 @@ function renderOrphanStudentView(container, info) {
 }
 
 
-// ★ VIP শিক্ষার্থী
+// ★ VIP শিক্ষার্থী — প্রদেয় অনুযায়ী সাজানো
+
+
+// ★ VIP শিক্ষার্থী — সর্বোচ্চ খোরাকী ও বেতন প্রদানকারী
+
 function renderVIPStudentView(container, info) {
 
+    // আগে শিক্ষাবর্ষের ফিল্টার তৈরি ও নির্বাচন নিশ্চিত করি
+    buildStudentAcademicYearFilterHTML();
+
+    const selectedYear = String(_studentListAcademicYear || '').trim();
+
+    // সব শিক্ষার্থীর মূল তালিকা
     const baseList = getStudentSpecialBaseList();
 
-    const filtered = baseList.filter(s => {
+    // নির্বাচিত শিক্ষাবর্ষের শিক্ষার্থীরা
+    const yearList = baseList.filter(s =>
+        String(s.academicYear || '').trim() === selectedYear
+    );
 
-        // শুধু ভর্তি ফরম থেকে আসা শিক্ষার্থী
-        if (s.source !== 'admission') return false;
+    // বাংলা সংখ্যা, কমা ও স্ট্রিংসহ টাকার অঙ্ক ঠিকভাবে পড়া
+    const getFee = value => {
+        const bnDigits = '০১২৩৪৫৬৭৮৯';
+        let str = String(value ?? '').trim();
 
-        // সংশ্লিষ্ট বিভাগ ও জামাতের নির্ধারিত পূর্ণ ফি
-        if (typeof getClassFeeStructure !== 'function') return false;
+        str = str.replace(/[০-৯]/g, d => bnDigits.indexOf(d));
+        str = str.replace(/[,\s৳]/g, '');
 
-        const fee = getClassFeeStructure(
-            s.dept,
-            s.className
-        );
+        const num = Number(str);
+        return Number.isFinite(num) ? num : 0;
+    };
 
-        if (!fee) return false;
+    // সর্বোচ্চ মাসিক খোরাকী
+    const maxFood = Math.max(
+        0,
+        ...yearList.map(s => getFee(s.monthlyFood))
+    );
 
-        // নির্ধারিত পূর্ণ মাসিক খোরাকী
-        const fullFood = Number(fee.monthlyFood) || 0;
+    // সর্বোচ্চ মাসিক বেতন
+    const maxSalary = Math.max(
+        0,
+        ...yearList.map(s => getFee(s.monthlySalary))
+    );
 
-        // নির্ধারিত পূর্ণ মাসিক বেতন
-        const fullSalary = Number(fee.monthlyFee) || 0;
+    // সর্বোচ্চ খোরাকী এবং সর্বোচ্চ বেতন—দুটিই যারা দেয়
+    const filtered = yearList.filter(s => {
 
-        // ভর্তি ফরমে অভিভাবকের প্রতিশ্রুত অঙ্ক
-        const promisedFood = Number(s.monthlyFood) || 0;
-        const promisedSalary = Number(s.monthlySalary) || 0;
+        const food = getFee(s.monthlyFood);
+        const salary = getFee(s.monthlySalary);
 
-        // পূর্ণ ফি নির্ধারিত না থাকলে VIP নয়
-        if (fullFood <= 0 || fullSalary <= 0) return false;
-
-        // খোরাকী ও বেতন দুটোই পূর্ণ হতে হবে
         return (
-            promisedFood >= fullFood &&
-            promisedSalary >= fullSalary
+            maxFood > 0 &&
+            maxSalary > 0 &&
+            food === maxFood &&
+            salary === maxSalary
         );
     });
 
+    // খোরাকী + বেতন + আবাসন ফি অনুযায়ী বড় থেকে ছোট
+    filtered.sort((a, b) => {
+
+        const totalA =
+            getFee(a.monthlyFood) +
+            getFee(a.monthlySalary) +
+            getFee(a.hostelFee);
+
+        const totalB =
+            getFee(b.monthlyFood) +
+            getFee(b.monthlySalary) +
+            getFee(b.hostelFee);
+
+        return totalB - totalA;
+    });
+
+    // এখানে শিক্ষাবর্ষের ফিল্টার আর দ্বিতীয়বার প্রয়োগ হবে না
     const tableHTML = buildStudentTableHTML(filtered, {
         deptKey: 'all',
         className: 'vip',
         titlePrefix: info.bn,
         showClass: true,
-        filterAcademicYear: true
+        filterAcademicYear: false
     });
 
     container.innerHTML = `
@@ -34925,7 +35223,7 @@ function renderVIPStudentView(container, info) {
                         </h3>
 
                         <p class="text-xs text-yellow-800 mt-1">
-                            ভর্তির সময় পূর্ণ মাসিক খোরাকী ও বেতন দেওয়ার প্রতিশ্রুতি রয়েছে
+                            নির্বাচিত শিক্ষাবর্ষে সর্বোচ্চ খোরাকী ও মাসিক বেতন প্রদানকারী
                         </p>
                     </div>
 
@@ -35254,9 +35552,17 @@ function buildStudentTableHTML(students, opts = {}) {
         const remarkReason = (s.remark?.reason || '').trim();
         const colorSet = remark ? (remarkColors[remark] || null) : null;
 
-        const rowStyle = colorSet
-            ? `background:${colorSet.bg}; color:${colorSet.text};`
-            : '';
+        const vipStyles = {
+            top: 'background:#fef3c7; color:#78350f;',
+            second: 'background:#dbeafe; color:#1e3a8a;',
+            extra: 'background:#dcfce7; color:#14532d;'
+        };
+
+        const rowStyle = s._vipTier
+            ? vipStyles[s._vipTier]
+            : colorSet
+                ? `background:${colorSet.bg}; color:${colorSet.text};`
+                : '';
 
         const remarkCellHTML = remark
             ? `<span class="font-bold" style="color:${colorSet.text};">${remark}</span>${remarkReason ? `<div class="text-[10px] mt-0.5 opacity-80">${remarkReason}</div>` : ''}`
@@ -35272,8 +35578,9 @@ function buildStudentTableHTML(students, opts = {}) {
                         ${s.className || '-'}
                     </div>
                 </td>` : ''}
-                <td class="p-2 text-sm font-bold whitespace-nowrap">
-                    ${s.name || '-'}
+                <td class="p-2 text-sm font-bold whitespace-nowrap"
+                    style="${s._vipTier ? 'color:' + (s._vipTier === 'top' ? '#92400e' : s._vipTier === 'second' ? '#1d4ed8' : '#166534') : ''}">
+                    ${s._vipTier === 'top' ? '👑 ' : s._vipTier === 'second' ? '⭐ ' : s._vipTier === 'extra' ? '💠 ' : ''}${s.name || '-'}
                     ${s.source === 'admission' 
                         ? '<span class="badge bg-blue-100 text-blue-700 text-[8px] ml-1" title="ভর্তি ফরম থেকে অটো লোড">🎓 ভর্তি</span>' 
                         : '<span class="badge bg-slate-100 text-slate-600 text-[8px] ml-1" title="এডমিন প্যানেল থেকে ম্যানুয়াল">✍️ ম্যানুয়াল</span>'}
@@ -39844,49 +40151,44 @@ function getDeptNameByKey(key) {
     return dept ? dept.name : key;
 }
 
-// ★★★ ইউনিভার্সাল হেল্পার: হিফযের গ্রুপসহ যেকোনো বিভাগের ক্লাস/গ্রুপ বের করার ফাংশন ★★★
+
+// ★ সব পুরোনো বিভাগ-কী থেকে ক্লাস/জামাত বের করবে
 function getClassesForDept(dept) {
-    if (dept === 'hifz') {
-        return (configData?.hifzGroups || []).map(g => g.name);
+
+    const normalizedDept = normalizeDeptKey(dept);
+
+    if (!normalizedDept) return [];
+
+    if (normalizedDept === 'hifz') {
+        return (configData?.hifzGroups || [])
+            .map(g => g.name)
+            .filter(Boolean);
     }
 
     const classesData = configData?.classes || {};
+    const allClasses = [];
 
-    // প্রথমে সরাসরি বিভাগ-কী দিয়ে খুঁজি
-    let classes = classesData[dept];
+    // সরাসরি canonical key এবং পুরোনো alias—সব খুঁজবে
+    Object.entries(classesData).forEach(([key, list]) => {
 
-    if (Array.isArray(classes) && classes.length > 0) {
-        return classes;
+        if (!Array.isArray(list)) return;
+
+        if (sameDept(key, normalizedDept)) {
+            allClasses.push(...list);
+        }
+    });
+
+    // configData.departments-এ সংরক্ষিত পুরোনো key-ও খুঁজবে
+    const deptInfo = (configData?.departments || []).find(d =>
+        sameDept(d.key, normalizedDept) ||
+        sameDept(d.name, normalizedDept)
+    );
+
+    if (deptInfo?.key && Array.isArray(classesData[deptInfo.key])) {
+        allClasses.push(...classesData[deptInfo.key]);
     }
 
-    // ★ নূরানী-নাযেরা বিভাগের বিকল্প কী খুঁজি
-    if (dept === 'noorani') {
-        const nooraniDept = (configData?.departments || [])
-            .find(d => /নূরানী|নাযেরা/.test(d.name || ''));
-
-        const possibleKeys = [
-            nooraniDept?.key,
-            'noorani',
-            'noorani_nazera',
-            'noorani-nazera',
-            'নূরানী-নাযেরা',
-            'নূরানী ও নাযেরা'
-        ].filter(Boolean);
-
-        const allClasses = [];
-
-        possibleKeys.forEach(key => {
-            const list = classesData[key];
-
-            if (Array.isArray(list)) {
-                allClasses.push(...list);
-            }
-        });
-
-        return [...new Set(allClasses)];
-    }
-
-    return Array.isArray(classes) ? classes : [];
+    return [...new Set(allClasses.filter(Boolean))];
 }
 
 // ★★★ গ্লোবাল ওভাররাইড: হিফযের গ্রুপগুলো যেন সব জায়গায় (ক্লাস হিসেবে) অটোমেটিক ধরা পড়ে ★★★
@@ -46022,7 +46324,7 @@ window.viewStudentMarksheet = function(studentId) {
                     </div>
                 </div>
                 <!-- মার্কশীট প্রিভিউ -->
-                <div style="background:#f1f5f9;padding:16px;border-radius:0 0 10px 10px;">
+                <div class="ms-preview-content" style="background:#f1f5f9;padding:16px;border-radius:0 0 10px 10px;">
                     ${marksheetHTML}
                 </div>
             </div>
@@ -46695,7 +46997,7 @@ async function renderResultDeptPage() {
         if (typeof studentsCache !== 'undefined') {
             realStudents = studentsCache.filter(s => {
                 // ১. বিভাগ ও জামাত মিলতে হবে
-                if (s.dept !== dept || s.className !== _currentResultTab) return false;
+                if (!sameDept(s.dept, dept) || s.className !== _currentResultTab) return false;
                 
                 // ২. মন্তব্য চেক (বিদায়, বহিষ্কৃত ইত্যাদি বাদ দিতে হবে)
                 const remarkType = s.remark?.type || '';
@@ -47008,7 +47310,7 @@ window.renderMarksEntryTable = async function() {
     if (typeof studentsCache !== 'undefined') {
         realStudents = studentsCache.filter(s => {
             // ১. বিভাগ ও জামাত মিলতে হবে
-            if (s.dept !== dept || s.className !== currentClass) return false;
+            if (!sameDept(s.dept, dept) || s.className !== currentClass) return false;
             
             // ২. মন্তব্য চেক (বিদায়, বহিষ্কৃত ইত্যাদি বাদ দিতে হবে)
             const remarkType = s.remark?.type || '';
@@ -48316,7 +48618,7 @@ function calcClassResultStats(dept, className) {
 
     const excludedRemarks = ['বিদায়', 'বহিষ্কৃত', 'ভর্তির অনুপযুক্ত'];
     const students = (studentsCache || []).filter(s =>
-        s.dept === dept &&
+        sameDept(s.dept, dept) &&
         s.className === className &&
         !excludedRemarks.includes((s.remark?.type || '').trim())
     );
@@ -53598,7 +53900,7 @@ window.onMsgClassChange = function() {
     // ★ এই ক্লাসের সক্রিয় ছাত্রদের নিই
     const excludedRemarks = ['বিদায়', 'বহিষ্কৃত', 'ভর্তির অনুপযুক্ত'];
     const students = (studentsCache || []).filter(s =>
-        s.dept === dept &&
+        sameDept(s.dept, dept) &&
         s.className === className &&
         !excludedRemarks.includes((s.remark?.type || '').trim())
     );
@@ -54460,7 +54762,7 @@ function admGetOldStudentsCount(deptKey, className) {
     const excludedRemarks = ['বিদায়', 'বহিষ্কৃত', 'ভর্তির অনুপযুক্ত'];
     
     return studentsCache.filter(s => {
-        if (s.dept !== deptKey) return false;
+        if (!sameDept(s.dept, dept)Key) return false;
         
         // ★ নামের মিল (আরবি + বাংলা) কঠোরভাবে চেক করা
         const cleanStr = (str) => String(str || '').replace(/\(.*?\)/g, '').replace(/[أ-يa-zA-Z]/g, '').replace(/\s+/g, '').trim();
@@ -61113,6 +61415,7 @@ window.showTeacherPortal = function() {
     if (loginScreen) loginScreen.style.display = 'none';
     
     document.getElementById('teacher-portal-view')?.remove();
+    const teacherPhotoURL = currentUser?.photoURL || '';
     
     const portalHTML = `
         <div id="teacher-portal-view" class="min-h-screen bg-slate-100 pb-20">
@@ -61167,85 +61470,109 @@ window.showTeacherPortal = function() {
            
             <!-- ★★★ ড্যাশবোর্ড এরিয়া (এখানে আইডি যোগ করা হলো) ★★★ -->
             <div id="tp-dashboard-area" class="max-w-4xl mx-auto px-4 mt-0">
-                <!-- ★★★ শিক্ষক পোর্টালের একীভূত স্ট্যাটাস বার ★★★ -->
-                <div class="max-w-4xl mx-auto px-4 pt-4">
-                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-2 md:p-4 relative overflow-hidden mb-4">
 
-                        <!-- মূল পোর্টালের মতো ব্যাকগ্রাউন্ড ডিজাইন -->
+                <!-- ★★★ শিক্ষক পোর্টালের নতুন প্রোফাইল স্ট্যাটাসবার ★★★ -->
+                <div class="max-w-4xl mx-auto px-4 pt-4">
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 relative overflow-hidden mb-4">
+
                         <div class="absolute top-0 right-0 w-24 h-24 bg-emerald-50 rounded-bl-full z-0"></div>
 
-                        <div class="relative z-10">
+                        <div class="relative z-10 flex items-stretch">
 
-                            <!-- প্রথম লাইন: শিক্ষকের তথ্য -->
-                            <div class="grid grid-cols-3 gap-1 md:gap-4">
+                            <!-- বাম পাশে শিক্ষকের ছবি -->
+                            <div class="w-[100px] md:w-[145px] flex-shrink-0 p-2 md:p-3 flex items-center justify-center">
+                                <div class="w-[84px] h-[84px] md:w-[120px] md:h-[120px] rounded-xl overflow-hidden border-2 border-teal-100 bg-teal-50 shadow-sm relative">
+                                    <img id="tp-teacher-profile-photo"
+                                        src=""
+                                        alt="শিক্ষকের ছবি"
+                                        class="absolute inset-0 w-full h-full object-cover hidden">
 
-                                <!-- শ্রেণি -->
-                                <div class="flex flex-col items-center justify-center text-center border-r border-slate-200 px-1">
-                                    <span class="text-[9px] md:text-xs font-bold text-slate-500 mb-1 leading-tight">
-                                        <i class="fa-solid fa-chalkboard text-teal-500"></i> শ্রেণি
-                                    </span>
-                                    <div id="tp-profile-classes"
-                                        class="text-[10px] md:text-sm font-bold text-slate-800 font-arabic leading-tight">
-                                        লোড হচ্ছে...
+                                    <div id="tp-teacher-profile-placeholder"
+                                        class="w-full h-full flex items-center justify-center text-teal-600 text-4xl">
+                                        <i class="fa-solid fa-user-tie"></i>
                                     </div>
                                 </div>
+                            </div>
 
-                                <!-- মোট ছাত্র -->
-                                <div class="flex flex-col items-center justify-center text-center border-r border-slate-200 px-1">
-                                    <span class="text-[9px] md:text-xs font-bold text-slate-500 mb-1 leading-tight">
-                                        <i class="fa-solid fa-users text-blue-500"></i> মোট ছাত্র
-                                    </span>
-                                    <span class="text-[11px] md:text-lg font-bold text-blue-700 leading-none">
-                                        <span id="tp-profile-total-students">০</span> জন
-                                    </span>
+                            <!-- ডান পাশের তথ্য -->
+                            <div class="flex-1 min-w-0 py-2 pr-2 md:py-4 md:pr-4">
+
+                                <!-- প্রথম লাইন: শ্রেণি, ছাত্র ও উপস্থিতি -->
+                                <div class="grid grid-cols-3 gap-1 md:gap-4 min-h-[75px] items-center">
+
+                                    <!-- শ্রেণি -->
+                                    <div class="flex flex-col items-center justify-center text-center border-r border-slate-200 px-1 min-w-0">
+                                        <span class="text-[9px] md:text-xs font-bold text-slate-500 mb-1 leading-tight">
+                                            <i class="fa-solid fa-chalkboard text-teal-500"></i> শ্রেণি
+                                        </span>
+                                        <div id="tp-profile-classes"
+                                            class="text-[10px] md:text-sm font-bold text-slate-800 font-arabic leading-tight">
+                                            লোড হচ্ছে...
+                                        </div>
+                                    </div>
+
+                                    <!-- মোট ছাত্র -->
+                                    <div class="flex flex-col items-center justify-center text-center border-r border-slate-200 px-1">
+                                        <span class="text-[9px] md:text-xs font-bold text-slate-500 mb-1 leading-tight">
+                                            <i class="fa-solid fa-users text-blue-500"></i> মোট ছাত্র
+                                        </span>
+                                        <span class="text-[11px] md:text-lg font-bold text-blue-700 leading-none">
+                                            <span id="tp-profile-total-students">০</span> জন
+                                        </span>
+                                    </div>
+
+                                    <!-- উপস্থিতি -->
+                                    <div class="flex flex-col items-center justify-center text-center px-1">
+                                        <span class="text-[9px] md:text-xs font-bold text-slate-500 mb-1 leading-tight">
+                                            <i class="fa-solid fa-user-check text-emerald-500"></i> উপস্থিতি
+                                        </span>
+                                        <span class="text-[11px] md:text-lg font-bold text-emerald-700 leading-none">
+                                            <span id="tp-profile-present-students">—</span> জন
+                                        </span>
+                                    </div>
+
                                 </div>
 
-                                <!-- উপস্থিতি -->
-                                <div class="flex flex-col items-center justify-center text-center px-1">
-                                    <span class="text-[9px] md:text-xs font-bold text-slate-500 mb-1 leading-tight">
-                                        <i class="fa-solid fa-user-check text-emerald-500"></i> উপস্থিতি
+                                <!-- জরুরি নোটিশ: ডান পাশের নিচে -->
+                                <div onclick="switchTpTab('live-events')"
+                                    class="mt-2 pt-2 border-t border-slate-200 flex items-center justify-between gap-1 cursor-pointer hover:bg-slate-50 p-1.5 rounded-lg transition-colors">
+
+                                    <div class="flex items-center gap-1.5 overflow-hidden min-w-0 flex-1">
+
+                                        <span class="bg-red-100 text-red-600 text-[8px] md:text-[10px] font-bold px-1.5 md:px-2 py-0.5 rounded-md whitespace-nowrap flex-shrink-0">
+                                            <i class="fa-solid fa-bullhorn"></i> জরুরি নোটিশ
+                                        </span>
+
+                                        <!-- নোটিশ ও কাউন্টডাউন একসঙ্গে চলবে -->
+                                        <div class="flex-1 min-w-0 overflow-hidden whitespace-nowrap">
+
+                                            <div class="tp-notice-marquee inline-flex items-center gap-2">
+
+                                                <span id="tp-live-event-notice"
+                                                    class="text-[10px] md:text-xs font-semibold text-slate-700">
+                                                    কোনো চলমান নোটিশ নেই...
+                                                </span>
+
+                                                <span id="tp-live-event-countdown"
+                                                    class="text-[9px] md:text-[10px] text-red-600 font-bold">
+                                                </span>
+
+                                            </div>
+
+                                        </div>
+                                    </div>
+
+                                    <span class="text-[8px] md:text-[10px] text-indigo-600 font-bold whitespace-nowrap flex-shrink-0 ml-1">
+                                        বিস্তারিত <i class="fa-solid fa-chevron-right"></i>
                                     </span>
-                                    <span class="text-[11px] md:text-lg font-bold text-emerald-700 leading-none">
-                                        <span id="tp-profile-present-students">—</span> জন
-                                    </span>
+
                                 </div>
 
                             </div>
-
-                            <!-- দ্বিতীয় লাইন: জরুরি নোটিশ -->
-                            <div onclick="switchTpTab('live-events')"
-                                class="mt-2 md:mt-3 pt-2 md:pt-3 border-t border-slate-200 flex items-center justify-between gap-1 cursor-pointer hover:bg-slate-50 p-1.5 md:p-2 rounded-lg transition-colors">
-
-                                <div class="flex items-center gap-1.5 overflow-hidden min-w-0 flex-1">
-
-                                    <!-- জরুরি নোটিশ ব্যাজ -->
-                                    <span class="bg-red-100 text-red-600 text-[8px] md:text-[10px] font-bold px-1.5 md:px-2 py-0.5 rounded-md whitespace-nowrap flex-shrink-0">
-                                        <i class="fa-solid fa-bullhorn"></i> জরুরি নোটিশ
-                                    </span>
-
-                                    <!-- ইভেন্টের নাম ও কাউন্টডাউন -->
-                                    <div class="flex items-center gap-1.5 overflow-hidden min-w-0">
-                                        <span id="tp-live-event-notice"
-                                            class="text-[10px] md:text-xs font-semibold text-slate-700 truncate whitespace-nowrap">
-                                            কোনো চলমান নোটিশ নেই...
-                                        </span>
-
-                                        <span id="tp-live-event-countdown"
-                                            class="text-[9px] md:text-[10px] text-red-600 font-bold whitespace-nowrap flex-shrink-0">
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <!-- বিস্তারিত -->
-                                <span class="text-[8px] md:text-[10px] text-indigo-600 font-bold whitespace-nowrap flex-shrink-0 ml-1">
-                                    বিস্তারিত <i class="fa-solid fa-chevron-right"></i>
-                                </span>
-
-                            </div>
-
                         </div>
                     </div>
                 </div>
+
                 <div class="grid grid-cols-2 md:grid-cols-3 gap-3 mb-6 mt-2">
                     <!-- ১. ক্লাস রুটিন (নীল) -->
                     <button onclick="switchTpTab('routine')" class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 flex flex-col items-center justify-center gap-2 hover:shadow-md transition">
@@ -61346,6 +61673,40 @@ window.showTeacherPortal = function() {
     `;
 
     document.body.insertAdjacentHTML('beforeend', portalHTML);
+    // নিয়োগ ফরমের teacherDirectory থেকে শিক্ষকের ছবি লোড
+    (async function loadTeacherPortalProfilePhoto() {
+        try {
+            await window.loadTeacherDirectoryFromFirestore();
+
+            const cardNo = String(
+                currentUserData?.cardNumber || teacherCardNumber || ''
+            ).trim();
+
+            const teacherRecord = (window._teacherDirectoryCache || []).find(
+                item => String(item.cardNumber || '').trim() === cardNo
+            );
+
+            const photoEl = document.getElementById('tp-teacher-profile-photo');
+            const placeholder = document.getElementById('tp-teacher-profile-placeholder');
+
+            if (teacherRecord?.photo && photoEl) {
+                photoEl.onload = function() {
+                    photoEl.classList.remove('hidden');
+                    if (placeholder) placeholder.classList.add('hidden');
+                };
+
+                photoEl.onerror = function() {
+                    photoEl.classList.add('hidden');
+                    if (placeholder) placeholder.classList.remove('hidden');
+                };
+
+                photoEl.src = teacherRecord.photo;
+            }
+
+        } catch (error) {
+            console.error('শিক্ষকের প্রোফাইল ছবি লোড হয়নি:', error);
+        }
+    })();
     // শিক্ষক পোর্টালের লাইভ ইভেন্ট স্ট্যাটাস আপডেট
     setTimeout(() => {
         if (typeof updateHomeStatusBar === 'function') {
@@ -64499,7 +64860,7 @@ window.onTpClassViewChange = async function(val) {
         let realStudents = [];
         if (typeof studentsCache !== 'undefined') {
             realStudents = studentsCache.filter(s => {
-                if (s.dept !== dept || s.className !== currentClass) return false;
+                if (!sameDept(s.dept, dept) || s.className !== currentClass) return false;
                 const remarkType = s.remark?.type || '';
                 if (['বিদায়', 'বহিষ্কৃত', 'ভর্তির অনুপযুক্ত'].includes(remarkType)) return false;
                 return true;
@@ -64817,7 +65178,7 @@ window.onTpDeptResultClassChange = async function(val) {
         let realStudents = [];
         if (typeof studentsCache !== 'undefined') {
             realStudents = studentsCache.filter(s => {
-                if (s.dept !== dept || s.className !== currentClass) return false;
+                if (!sameDept(s.dept, dept) || s.className !== currentClass) return false;
                 const remarkType = s.remark?.type || '';
                 if (['বিদায়', 'বহিষ্কৃত', 'ভর্তির অনুপযুক্ত'].includes(remarkType)) return false;
                 return true;
@@ -82075,25 +82436,9 @@ async function renderStudentDuesPending(container) {
 
 // বিভাগ নামের ভিন্নতা মিলিয়ে শনাক্ত করা
 function isSameDuesDepartment(studentDept, selectedDept) {
-    const dept = String(studentDept || '').trim().toLowerCase();
-    const selected = String(selectedDept || '').trim().toLowerCase();
+    if (!selectedDept) return true;
 
-    if (!selected) return true;
-
-    // নূরানী-নাযেরা বিভাগের বিকল্প নামগুলো
-    if (selected === 'noorani') {
-        return [
-            'noorani',
-            'noorani_nazera',
-            'noorani-nazera',
-            'নূরানী-নাযেরা',
-            'নূরানী ও নাযেরা',
-            'নূরানী ও নাযেরা বিভাগ',
-            'নূরানী নাযেরা'
-        ].some(name => dept === name.toLowerCase());
-    }
-
-    return dept === selected;
+    return sameDept(studentDept, selectedDept);
 }
 
 async function loadStudentDuesPendingTable() {
@@ -82272,7 +82617,7 @@ async function loadStudentDuesPaymentTable() {
     
     // ছাত্র ফিল্টার
     let students = (studentsCache||[]).filter(s => {
-        if (state.paymentDept && s.dept !== state.paymentDept) return false;
+        if (state.paymentDept && !sameDept(s.dept, state.paymentDept)) return false;
         if (state.paymentClass && s.className !== state.paymentClass) return false;
         return !['বিদায়','বহিষ্কৃত','ভর্তির অনুপযুক্ত'].includes((s.remark?.type || '').trim());
     });
@@ -82466,7 +82811,7 @@ window.sendDuesReminderToTeachers = async function() {
         const items = isOnetime ? config.onetime.items : config.monthly.items;
 
         const students = (studentsCache || []).filter(s => {
-            if (state.paymentDept && s.dept !== state.paymentDept) return false;
+            if (state.paymentDept && !sameDept(s.dept, state.paymentDept)) return false;
             if (state.paymentClass && s.className !== state.paymentClass) return false;
             return !['বিদায়','বহিষ্কৃত','ভর্তি-অনুপযুক্ত'].includes((s.remark?.type || '').trim());
         });
@@ -82550,7 +82895,7 @@ window.sendDuesReminderToGuardians = async function() {
         const items = isOnetime ? config.onetime.items : config.monthly.items;
 
         const students = (studentsCache || []).filter(s => {
-            if (state.paymentDept && s.dept !== state.paymentDept) return false;
+            if (state.paymentDept && !sameDept(s.dept, state.paymentDept)) return false;
             if (state.paymentClass && s.className !== state.paymentClass) return false;
             return !['বিদায়','বহিষ্কৃত','ভর্তি-অনুপযুক্ত'].includes((s.remark?.type || '').trim());
         });
@@ -85762,8 +86107,12 @@ async function loadAttendanceTable(container, className, date, periodInfo) {
         if (typeof loadStudentsFromFirestore === 'function') await loadStudentsFromFirestore();
     }
     
-    const dept = currentUserData?.dept === 'শরীয়াহ' ? 'shariah' : (currentUserData?.dept === 'নূরানী-নাযেরা' ? 'noorani' : 'non_res');
-    let students = (studentsCache || []).filter(s => s.className === className && s.dept === dept);
+    const dept = normalizeDeptKey(currentUserData?.dept);
+
+    let students = (studentsCache || []).filter(s =>
+        s.className === className &&
+        sameDept(s.dept, dept)
+    );
     
     if (students.length === 0) {
         container.innerHTML = `<p class="text-center text-slate-500 py-6">এই ক্লাসে কোনো ছাত্র নেই।</p>`;
@@ -91297,7 +91646,7 @@ window.updateStudentReportStudentOptions = function() {
 
     let students = getReportStudents();
     if (dept && ['dept', 'multiple', 'single'].includes(mode)) {
-        students = students.filter(s => s.dept === dept);
+        students = students.filter(s => sameDept(s.dept, dept));
     }
 
     if (!students.length) {
@@ -91394,7 +91743,7 @@ window.sendStudentReport = async function() {
         recipients = allStudents;
     } else if (mode === 'dept') {
         const dept = document.getElementById('sr-dept').value;
-        recipients = allStudents.filter(s => s.dept === dept);
+        recipients = allStudents.filter(s => sameDept(s.dept, dept));
     } else {
         const ids = [...document.querySelectorAll('.sr-student-check:checked')].map(c => c.value);
 
