@@ -14,7 +14,15 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+  import {
+        getAuth,
+        signInWithEmailAndPassword,
+        createUserWithEmailAndPassword,
+        signOut,
+        onAuthStateChanged,
+        EmailAuthProvider,
+        linkWithCredential
+    } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
   import { getFirestore, doc, getDoc, setDoc, collection, addDoc, updateDoc, deleteDoc, getDocs, query, where, serverTimestamp, onSnapshot, deleteField, orderBy, limit, increment, arrayUnion, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
     import {
         getMessaging,
@@ -251,6 +259,7 @@ const firebaseConfig = {
   window.fbDB = fbDB;
   window.fbFuncs = {
     signInWithEmailAndPassword, createUserWithEmailAndPassword,
+    EmailAuthProvider, linkWithCredential,
     signOut, onAuthStateChanged, doc, getDoc, setDoc,
     collection, addDoc, updateDoc, deleteDoc, getDocs,
     query, where, serverTimestamp, onSnapshot,
@@ -1998,7 +2007,7 @@ header button {
 }
 
 /* ─────────────────────────────────────────────────────────────── */
-/* ★ প্যাটার্ন লেয়ার — সবার জন্য একই বিন্দু-বিন্দু (dot grid)      */
+/* ★ প্যাটার্ন লেয়ার — হালকা ডায়াগোনাল স্ট্রাইপ (ডট নয়)          */
 /* ─────────────────────────────────────────────────────────────── */
 #tp-dashboard-area > .grid > button::before {
     content: "" !important;
@@ -2006,84 +2015,84 @@ header button {
     inset: 0 !important;
     z-index: 0 !important;
     pointer-events: none !important;
-    opacity: .30 !important;
+    opacity: .14 !important;
     background-repeat: repeat !important;
-    background-size: 16px 16px !important;
+    background-size: 12px 12px !important;
 }
 
 /* ১ — নীল */
 #tp-dashboard-area > .grid > button:nth-child(1)::before {
-    background-image: url("data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='8' cy='8' r='1.1' fill='%230ea5e9'/%3E%3C/svg%3E") !important;
+    background-image: url("data:image/svg+xml,%3Csvg width='12' height='12' viewBox='0 0 12 12' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M-2 2 L2 -2 M0 12 L12 0 M10 14 L14 10' stroke='%230ea5e9' stroke-width='0.6'/%3E%3C/svg%3E") !important;
 }
 
 /* ২ — সবুজ */
 #tp-dashboard-area > .grid > button:nth-child(2)::before {
-    background-image: url("data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='8' cy='8' r='1.1' fill='%2310b981'/%3E%3C/svg%3E") !important;
+    background-image: url("data:image/svg+xml,%3Csvg width='12' height='12' viewBox='0 0 12 12' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M-2 2 L2 -2 M0 12 L12 0 M10 14 L14 10' stroke='%2310b981' stroke-width='0.6'/%3E%3C/svg%3E") !important;
 }
 
 /* ৩ — বেগুনি */
 #tp-dashboard-area > .grid > button:nth-child(3)::before {
-    background-image: url("data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='8' cy='8' r='1.1' fill='%238b5cf6'/%3E%3C/svg%3E") !important;
+    background-image: url("data:image/svg+xml,%3Csvg width='12' height='12' viewBox='0 0 12 12' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M-2 2 L2 -2 M0 12 L12 0 M10 14 L14 10' stroke='%238b5cf6' stroke-width='0.6'/%3E%3C/svg%3E") !important;
 }
 
 /* ৪ — কমলা */
 #tp-dashboard-area > .grid > button:nth-child(4)::before {
-    background-image: url("data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='8' cy='8' r='1.1' fill='%23f59e0b'/%3E%3C/svg%3E") !important;
+    background-image: url("data:image/svg+xml,%3Csvg width='12' height='12' viewBox='0 0 12 12' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M-2 2 L2 -2 M0 12 L12 0 M10 14 L14 10' stroke='%23f59e0b' stroke-width='0.6'/%3E%3C/svg%3E") !important;
 }
 
 /* ৫ — রোজ */
 #tp-dashboard-area > .grid > button:nth-child(5)::before {
-    background-image: url("data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='8' cy='8' r='1.1' fill='%23f43f5e'/%3E%3C/svg%3E") !important;
+    background-image: url("data:image/svg+xml,%3Csvg width='12' height='12' viewBox='0 0 12 12' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M-2 2 L2 -2 M0 12 L12 0 M10 14 L14 10' stroke='%23f43f5e' stroke-width='0.6'/%3E%3C/svg%3E") !important;
 }
 
 /* ৬ — টিল */
 #tp-dashboard-area > .grid > button:nth-child(6)::before {
-    background-image: url("data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='8' cy='8' r='1.1' fill='%2314b8a6'/%3E%3C/svg%3E") !important;
+    background-image: url("data:image/svg+xml,%3Csvg width='12' height='12' viewBox='0 0 12 12' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M-2 2 L2 -2 M0 12 L12 0 M10 14 L14 10' stroke='%2314b8a6' stroke-width='0.6'/%3E%3C/svg%3E") !important;
 }
 
 /* ৭ — ইন্ডিগো */
 #tp-dashboard-area > .grid > button:nth-child(7)::before {
-    background-image: url("data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='8' cy='8' r='1.1' fill='%236366f1'/%3E%3C/svg%3E") !important;
+    background-image: url("data:image/svg+xml,%3Csvg width='12' height='12' viewBox='0 0 12 12' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M-2 2 L2 -2 M0 12 L12 0 M10 14 L14 10' stroke='%236366f1' stroke-width='0.6'/%3E%3C/svg%3E") !important;
 }
 
 /* ৮ — সায়ান */
 #tp-dashboard-area > .grid > button:nth-child(8)::before {
-    background-image: url("data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='8' cy='8' r='1.1' fill='%2306b6d4'/%3E%3C/svg%3E") !important;
+    background-image: url("data:image/svg+xml,%3Csvg width='12' height='12' viewBox='0 0 12 12' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M-2 2 L2 -2 M0 12 L12 0 M10 14 L14 10' stroke='%2306b6d4' stroke-width='0.6'/%3E%3C/svg%3E") !important;
 }
 
 /* ৯ — অলিভ */
 #tp-dashboard-area > .grid > button:nth-child(9)::before {
-    background-image: url("data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='8' cy='8' r='1.1' fill='%2384cc16'/%3E%3C/svg%3E") !important;
+    background-image: url("data:image/svg+xml,%3Csvg width='12' height='12' viewBox='0 0 12 12' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M-2 2 L2 -2 M0 12 L12 0 M10 14 L14 10' stroke='%2384cc16' stroke-width='0.6'/%3E%3C/svg%3E") !important;
 }
 
 /* ১০ — ফুশিয়া */
 #tp-dashboard-area > .grid > button:nth-child(10)::before {
-    background-image: url("data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='8' cy='8' r='1.1' fill='%23d946ef'/%3E%3C/svg%3E") !important;
+    background-image: url("data:image/svg+xml,%3Csvg width='12' height='12' viewBox='0 0 12 12' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M-2 2 L2 -2 M0 12 L12 0 M10 14 L14 10' stroke='%23d946ef' stroke-width='0.6'/%3E%3C/svg%3E") !important;
 }
 
 /* ১১ — আকাশি */
 #tp-dashboard-area > .grid > button:nth-child(11)::before {
-    background-image: url("data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='8' cy='8' r='1.1' fill='%2338bdf8'/%3E%3C/svg%3E") !important;
+    background-image: url("data:image/svg+xml,%3Csvg width='12' height='12' viewBox='0 0 12 12' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M-2 2 L2 -2 M0 12 L12 0 M10 14 L14 10' stroke='%2338bdf8' stroke-width='0.6'/%3E%3C/svg%3E") !important;
 }
 
 /* ১২ — অ্যাম্বার */
 #tp-dashboard-area > .grid > button:nth-child(12)::before {
-    background-image: url("data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='8' cy='8' r='1.1' fill='%23fb923c'/%3E%3C/svg%3E") !important;
+    background-image: url("data:image/svg+xml,%3Csvg width='12' height='12' viewBox='0 0 12 12' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M-2 2 L2 -2 M0 12 L12 0 M10 14 L14 10' stroke='%23fb923c' stroke-width='0.6'/%3E%3C/svg%3E") !important;
 }
 
 /* ১৩ — স্লেট */
 #tp-dashboard-area > .grid > button:nth-child(13)::before {
-    background-image: url("data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='8' cy='8' r='1.1' fill='%2364748b'/%3E%3C/svg%3E") !important;
+    background-image: url("data:image/svg+xml,%3Csvg width='12' height='12' viewBox='0 0 12 12' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M-2 2 L2 -2 M0 12 L12 0 M10 14 L14 10' stroke='%2364748b' stroke-width='0.6'/%3E%3C/svg%3E") !important;
 }
 
 /* ১৪ — পিংক */
 #tp-dashboard-area > .grid > button:nth-child(14)::before {
-    background-image: url("data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='8' cy='8' r='1.1' fill='%23ec4899'/%3E%3C/svg%3E") !important;
+    background-image: url("data:image/svg+xml,%3Csvg width='12' height='12' viewBox='0 0 12 12' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M-2 2 L2 -2 M0 12 L12 0 M10 14 L14 10' stroke='%23ec4899' stroke-width='0.6'/%3E%3C/svg%3E") !important;
 }
 
 /* ১৫ — হিসাব বিভাগ */
 #tp-dashboard-area > .grid > button:nth-child(15)::before {
-    background-image: url("data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='8' cy='8' r='1.1' fill='%23a855f7'/%3E%3C/svg%3E") !important;
+    background-image: url("data:image/svg+xml,%3Csvg width='12' height='12' viewBox='0 0 12 12' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M-2 2 L2 -2 M0 12 L12 0 M10 14 L14 10' stroke='%23a855f7' stroke-width='0.6'/%3E%3C/svg%3E") !important;
 }
 
 /* ─────────────────────────────────────────────────────────────── */
@@ -3425,7 +3434,67 @@ header button {
         </div>
     </div>
 </div>
+<!-- TEACHER PASSWORD SETUP MODAL -->
+<div id="teacher-password-setup-modal"
+     class="fixed inset-0 z-[300] bg-black/60 items-center justify-center p-4 hidden">
 
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
+
+        <div class="text-center mb-5">
+            <div class="w-14 h-14 mx-auto rounded-full bg-teal-100 text-teal-700 flex items-center justify-center text-2xl mb-3">
+                <i class="fa-solid fa-lock"></i>
+            </div>
+
+            <h3 class="text-xl font-bold text-slate-800">
+                লগইন পাসওয়ার্ড সেট করুন
+            </h3>
+
+            <p class="text-sm text-slate-500 mt-2">
+                ভবিষ্যতে Google ছাড়াও Gmail ও পাসওয়ার্ড দিয়ে লগইন করতে পারবেন।
+            </p>
+        </div>
+
+        <label class="block text-sm font-semibold text-slate-700 mb-1">
+            নতুন পাসওয়ার্ড
+        </label>
+        <input
+            type="password"
+            id="teacher-new-password"
+            autocomplete="new-password"
+            placeholder="কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড"
+            class="w-full border border-slate-300 rounded-lg p-3 text-sm mb-3"
+        >
+
+        <label class="block text-sm font-semibold text-slate-700 mb-1">
+            পাসওয়ার্ড নিশ্চিত করুন
+        </label>
+        <input
+            type="password"
+            id="teacher-confirm-password"
+            autocomplete="new-password"
+            placeholder="আবার পাসওয়ার্ড লিখুন"
+            class="w-full border border-slate-300 rounded-lg p-3 text-sm mb-3"
+        >
+
+        <p id="teacher-password-setup-error"
+           class="text-sm text-red-600 text-center hidden mb-3"></p>
+
+        <button
+            id="teacher-password-save-btn"
+            onclick="saveTeacherPassword()"
+            class="w-full bg-teal-700 hover:bg-teal-800 text-white font-bold rounded-lg py-3">
+            <i class="fa-solid fa-check"></i>
+            পাসওয়ার্ড সংরক্ষণ করুন
+        </button>
+
+        <button
+            onclick="closeTeacherPasswordSetup()"
+            class="w-full mt-2 py-2 text-sm text-slate-500 hover:text-slate-800">
+            এখন নয়, পরে সেট করব
+        </button>
+
+    </div>
+</div>
 <!-- ═══════════════════ GUARDIAN LOGIN MODAL ═══════════════════ -->
 <div id="guardian-login-modal" class="fixed inset-0 modal-backdrop z-[250] items-center justify-center p-4 hidden" style="width:100vw; height:100vh;">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden modal-enter">
@@ -31077,7 +31146,40 @@ window.deleteRecruitmentFromFirestore = async function (recordId) {
 
     return true;
 };
+// নিয়োগের তারিখ থেকে বর্তমান খেদমতের মেয়াদ
+function getTeacherServiceDuration(joinDate) {
+    if (!joinDate || joinDate === '-') return 'তারিখ পাওয়া যায়নি';
 
+    const start = new Date(joinDate + 'T00:00:00');
+    const today = new Date();
+
+    if (isNaN(start.getTime())) return 'তারিখ সঠিক নয়';
+
+    today.setHours(0, 0, 0, 0);
+
+    if (start > today) return 'নিয়োগের তারিখ এখনো আসেনি';
+
+    let years = today.getFullYear() - start.getFullYear();
+    let months = today.getMonth() - start.getMonth();
+    let days = today.getDate() - start.getDate();
+
+    if (days < 0) {
+        months--;
+        const previousMonthDays = new Date(
+            today.getFullYear(),
+            today.getMonth(),
+            0
+        ).getDate();
+        days += previousMonthDays;
+    }
+
+    if (months < 0) {
+        years--;
+        months += 12;
+    }
+
+    return `${years} বছর ${months} মাস ${days} দিন`;
+}
 function renderTeacherDetailContent() {
     const container = document.getElementById('teacher-detail-content');
     if (!container) return;
@@ -32760,19 +32862,21 @@ function renderTeacherDetailContent() {
                                 </p>
                             </div>
 
-                            <!-- Experience -->
+                            <!-- Current Service Duration -->
                             <div class="p-3 rounded-xl
-                                bg-gradient-to-br from-indigo-50 to-violet-50/60
-                                border border-indigo-200/60
-                                hover:border-indigo-300 transition-colors duration-300">
+                                bg-gradient-to-br from-emerald-50 to-teal-50/60
+                                border border-emerald-200/60
+                                hover:border-emerald-300 transition-colors duration-300">
                                 <div class="flex items-center gap-1.5 mb-2">
-                                    <div class="w-5 h-5 rounded-md bg-indigo-100 flex items-center justify-center">
-                                        <i class="fa-solid fa-clock text-indigo-600 text-[9px]"></i>
+                                    <div class="w-5 h-5 rounded-md bg-emerald-100 flex items-center justify-center">
+                                        <i class="fa-solid fa-clock text-emerald-600 text-[9px]"></i>
                                     </div>
-                                    <span class="text-[9px] font-bold text-indigo-700 uppercase tracking-wide">অভিজ্ঞতা</span>
+                                    <span class="text-[9px] font-bold text-emerald-700 uppercase tracking-wide">
+                                        বর্তমান খেদমত
+                                    </span>
                                 </div>
-                                <p class="text-[11px] font-bold text-slate-700 break-words leading-tight">
-                                    ${escapeHtml(experience)}
+                                <p class="text-[11px] font-bold text-emerald-800 break-words leading-tight">
+                                    ${escapeHtml(getTeacherServiceDuration(joinDate))}
                                 </p>
                             </div>
 
@@ -34962,11 +35066,11 @@ window.onStudentRemarkTypeChange = function () {
     reasonWrap.style.display = 'block';
 
     // ★ প্রিভিউ আপডেট
-    const colors = {
-        'বিদায়':           { bg: '#f1f5f9', border: '#94a3b8', text: '#334155' },
-        'বহিষ্কৃত':         { bg: '#fee2e2', border: '#dc2626', text: '#991b1b' },
+    const remarkColors = {
+        'বিদায়':           { bg: '#1e293b', border: '#64748b', text: '#ffffff' },
+        'বহিষ্কৃত':         { bg: '#7f1d1d', border: '#ef4444', text: '#ffffff' },
         'ভর্তির অনুপযুক্ত': { bg: '#ffedd5', border: '#ea580c', text: '#9a3412' },
-        'সতর্ক':            { bg: '#fef3c7', border: '#d97706', text: '#92400e' }
+        'সতর্ক':             { bg: '#fef3c7', border: '#d97706', text: '#92400e' }
     };
     const c = colors[type];
     const reason = document.getElementById('srm-reason').value.trim();
@@ -35121,10 +35225,26 @@ function buildStudentTableHTML(students, opts = {}) {
 
     // ★ remark type → রঙ
     const remarkColors = {
-        'বিদায়':           { bg: '#f1f5f9', border: '#94a3b8', text: '#334155' },
-        'বহিষ্কৃত':         { bg: '#fee2e2', border: '#dc2626', text: '#991b1b' },
-        'ভর্তির অনুপযুক্ত': { bg: '#ffedd5', border: '#ea580c', text: '#9a3412' },
-        'সতর্ক':           { bg: '#fef3c7', border: '#d97706', text: '#92400e' }
+        'বিদায়': {
+            bg: '#1e293b',
+            border: '#64748b',
+            text: '#ffffff'
+        },
+        'বহিষ্কৃত': {
+            bg: '#7f1d1d',
+            border: '#ef4444',
+            text: '#ffffff'
+        },
+        'ভর্তির অনুপযুক্ত': {
+            bg: '#ffedd5',
+            border: '#ea580c',
+            text: '#9a3412'
+        },
+        'সতর্ক': {
+            bg: '#fef3c7',
+            border: '#d97706',
+            text: '#92400e'
+        }
     };
 
     // ★ টেবিল row
@@ -35147,7 +35267,10 @@ function buildStudentTableHTML(students, opts = {}) {
                 <td class="p-2 text-xs text-center font-bold" style="${colorSet ? 'color:' + colorSet.text : ''}">${i + 1}</td>
                 ${showClass ? `<td class="p-2 text-[10px] whitespace-nowrap">
                     <span class="badge bg-emerald-100 text-emerald-800">${s.dept === 'shariah' ? 'শরীয়াহ' : s.dept === 'noorani' ? 'নূরানী' : s.dept === 'non_res' ? 'অনাবাসিক' : s.dept === 'hifz' ? 'হিফয' : s.dept || '-'}</span>
-                    <div class="text-[10px] text-slate-600 font-arabic mt-0.5">${s.className || '-'}</div>
+                    <div class="text-[10px] font-arabic mt-0.5"
+                        style="color:${colorSet ? colorSet.text : '#475569'};">
+                        ${s.className || '-'}
+                    </div>
                 </td>` : ''}
                 <td class="p-2 text-sm font-bold whitespace-nowrap">
                     ${s.name || '-'}
@@ -35211,7 +35334,7 @@ function buildStudentTableHTML(students, opts = {}) {
             </div>
 
             <!-- ★ টেবিল -->
-            <div class="overflow-x-auto" id="${tableId}" data-title="${titlePrefix}" data-class="${className}">
+            <div class="overflow-x-auto student-table-scroll-area" id="${tableId}" data-title="${titlePrefix}" data-class="${className}">
                 <table class="w-full text-left text-sm border-collapse border border-sky-200 [&_tbody_td]:border [&_tbody_td]:border-sky-200" style="min-width:1200px;">
                     <thead class="bg-sky-100 text-sky-900 sticky top-0">
                         <tr>
@@ -39081,6 +39204,12 @@ async function handleUserLogin(user) {
 
             // ★★★ সরাসরি পোর্টাল দেখানো ★★★
             showTeacherPortal();
+
+            // Google-only শিক্ষক হলে পাসওয়ার্ড সেট করার সুযোগ
+            setTimeout(() => {
+                window.showTeacherPasswordSetup();
+            }, 700);
+
             return; // ★★★ এখানেই থামিয়ে দিলাম, যাতে showApp() না কল হয় ★★★
             
         } else {
@@ -41961,8 +42090,19 @@ async function renderAdminStudents() {
                 ? `<span class="badge ${remarkColors[remark] || 'bg-slate-200 text-slate-700'}">${remark}</span>`
                 : '<span class="text-slate-400 text-[10px]">—</span>';
 
+            const rowStyle = remark === 'বিদায়'
+                ? 'background:#1e293b;color:#ffffff;'
+                : remark === 'বহিষ্কৃত'
+                    ? 'background:#7f1d1d;color:#ffffff;'
+                    : '';
+
+            const rowTextClass = remark === 'বিদায়' || remark === 'বহিষ্কৃত'
+                ? 'text-white'
+                : 'text-slate-600';
+
             rowsHTML += `
-                <tr class="border-b border-sky-100 odd:bg-white even:bg-sky-50 hover:bg-sky-100 transition">
+                <tr class="border-b border-sky-100 transition"
+                    style="${rowStyle}">
 
                     <td class="p-2 text-center">
                         <input
@@ -41972,14 +42112,14 @@ async function renderAdminStudents() {
                             class="w-4 h-4 cursor-pointer">
                     </td>
 
-                    <td class="p-2 text-center text-xs font-bold text-slate-500">${i + 1}</td>
+                    <td class="p-2 text-center text-xs font-bold ${rowTextClass}">${i + 1}</td>
                     <td class="p-2 text-sm font-bold">${s.name || '-'}</td>
                     <td class="p-2 text-xs">${s.guardian || '-'}</td>
                     <td class="p-2 text-xs font-mono text-center">${s.studentId || '-'}</td>
                     <td class="p-2 text-xs text-center whitespace-nowrap">${s.academicYear || '-'}</td>
                     <td class="p-2 text-xs">
                         <span class="badge bg-emerald-100 text-emerald-800 text-[10px]">${deptNames[s.dept] || s.dept || '-'}</span>
-                        <div class="text-[10px] text-slate-600 mt-0.5 font-arabic">${s.className || '-'}</div>
+                        <div class="text-[10px] mt-0.5 font-arabic ${rowTextClass}">${s.className || '-'}</div>
                     </td>
                     <td class="p-2 text-xs font-mono">${s.mobile1 || '-'}</td>
                     <td class="p-2 text-xs text-center">${remarkBadge}</td>
@@ -60457,7 +60597,106 @@ window.doTeacherEmailLogin = async function() {
         btn.innerHTML = '<i class="fa-solid fa-sign-in-alt"></i> <span>লগইন করুন</span>';
     }
 };
+// ═══════════════════ শিক্ষক পাসওয়ার্ড সেটআপ ═══════════════════
 
+window.showTeacherPasswordSetup = function() {
+    const user = window.fbAuth.currentUser;
+
+    if (!user || !user.email) return;
+
+    // আগে থেকেই Email/Password যুক্ত থাকলে Modal দেখাবে না
+    const hasPassword = user.providerData.some(
+        p => p.providerId === 'password'
+    );
+
+    if (hasPassword) return;
+
+    const modal = document.getElementById('teacher-password-setup-modal');
+    if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+    }
+};
+
+window.closeTeacherPasswordSetup = function() {
+    const modal = document.getElementById('teacher-password-setup-modal');
+
+    if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
+};
+
+window.saveTeacherPassword = async function() {
+    const password = document.getElementById('teacher-new-password').value;
+    const confirmPassword = document.getElementById('teacher-confirm-password').value;
+    const errorEl = document.getElementById('teacher-password-setup-error');
+    const btn = document.getElementById('teacher-password-save-btn');
+    const user = window.fbAuth.currentUser;
+
+    errorEl.classList.add('hidden');
+
+    if (!user || !user.email) {
+        errorEl.textContent = 'লগইন সেশন পাওয়া যায়নি। আবার Google দিয়ে লগইন করুন।';
+        errorEl.classList.remove('hidden');
+        return;
+    }
+
+    if (password.length < 6) {
+        errorEl.textContent = 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।';
+        errorEl.classList.remove('hidden');
+        return;
+    }
+
+    if (password !== confirmPassword) {
+        errorEl.textContent = 'দুটি পাসওয়ার্ড মিলছে না।';
+        errorEl.classList.remove('hidden');
+        return;
+    }
+
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> সংরক্ষণ হচ্ছে...';
+
+    try {
+        const { EmailAuthProvider, linkWithCredential } = window.fbFuncs;
+
+        const credential = EmailAuthProvider.credential(
+            user.email,
+            password
+        );
+
+        await linkWithCredential(user, credential);
+
+        alert('সফলভাবে পাসওয়ার্ড সেট হয়েছে। এখন Google অথবা Gmail ও পাসওয়ার্ড—দুইভাবেই লগইন করতে পারবেন।');
+
+        document.getElementById('teacher-new-password').value = '';
+        document.getElementById('teacher-confirm-password').value = '';
+
+        closeTeacherPasswordSetup();
+
+    } catch (err) {
+        console.error('Teacher password setup error:', err);
+
+        let msg = 'পাসওয়ার্ড সেট করা যায়নি। আবার চেষ্টা করুন।';
+
+        if (err.code === 'auth/weak-password') {
+            msg = 'পাসওয়ার্ডটি আরও শক্তিশালী করুন।';
+        } else if (err.code === 'auth/provider-already-linked') {
+            msg = 'এই অ্যাকাউন্টে ইতিমধ্যে পাসওয়ার্ড যুক্ত আছে।';
+        } else if (err.code === 'auth/credential-already-in-use') {
+            msg = 'এই Email দিয়ে অন্য একটি Firebase অ্যাকাউন্টে পাসওয়ার্ড যুক্ত আছে। এডমিনের সহায়তা নিন।';
+        } else if (err.code === 'auth/requires-recent-login') {
+            msg = 'নিরাপত্তার জন্য আবার Google দিয়ে লগইন করে চেষ্টা করুন।';
+        }
+
+        errorEl.textContent = msg;
+        errorEl.classList.remove('hidden');
+
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-check"></i> পাসওয়ার্ড সংরক্ষণ করুন';
+    }
+};
 // ═══════════════════ গার্ডিয়ান লগইন লজিক ═══════════════════
 window._guardianSession = null; // গার্ডিয়ানের ডাটা জমা রাখার জন্য
 
@@ -73978,7 +74217,7 @@ window.loadAccountingMainStatusBar = async function() {
                     title: 'text-amber-800',
                     divider: 'border-amber-200'
                 }, 'fa-user-graduate', `
-                    ${metric('মোট প্রদেয়', totalPayable, 'text-slate-700')}
+                    ${metric('প্রদেয়', totalPayable, 'text-slate-700')}
                     ${metric('উসুল', totalCollected, 'text-emerald-600')}
                     ${metric('বকেয়া', totalDue,
                         totalDue > 0 ? 'text-red-600' : 'text-emerald-600'
@@ -95685,6 +95924,143 @@ window.addEventListener('resize', () => {
 
 console.log('✅ শিক্ষক বেতন-ভাতা মডিউল v2 (মোবাইল-বান্ধব) লোড হয়েছে');
 </script>
+<script>
+// অ্যাপের যেকোনো জায়গায় বাংলাদেশি মোবাইল নম্বরকে কলযোগ্য করবে
+(function () {
+    function toEnglishDigits(value) {
+        return value.replace(/[০-৯]/g, d =>
+            '০১২৩৪৫৬৭৮৯'.indexOf(d)
+        );
+    }
 
+    function makePhoneLink(node) {
+        const parent = node.parentElement;
+
+        if (!parent || parent.closest(
+            'a, script, style, textarea, input, select, button, [contenteditable="true"]'
+        )) return;
+
+        const text = node.nodeValue;
+        const pattern = /[+০-৯0-9][+০-৯0-9 ()-]{8,18}[০-৯0-9]/g;
+
+        if (!pattern.test(text)) return;
+        pattern.lastIndex = 0;
+
+        const fragment = document.createDocumentFragment();
+        let lastIndex = 0;
+        let match;
+
+        while ((match = pattern.exec(text)) !== null) {
+            const raw = match[0];
+            const digits = toEnglishDigits(raw).replace(/\D/g, '');
+
+            let tel = '';
+
+            if (/^01\d{9}$/.test(digits)) {
+                tel = '+88' + digits;
+
+            } else if (/^8801\d{9}$/.test(digits)) {
+                tel = '+' + digits;
+
+            } else if (/^1\d{9}$/.test(digits)) {
+                // শুরুতে ০ বাদ পড়া ১০ সংখ্যার মোবাইল নম্বর
+                tel = '+880' + digits;
+            }
+
+            if (!tel) continue;
+
+            fragment.appendChild(
+                document.createTextNode(text.slice(lastIndex, match.index))
+            );
+
+            const link = document.createElement('a');
+            link.href = 'tel:' + tel;
+            link.textContent = raw;
+            link.style.color = '#2563eb';
+            link.style.fontWeight = '600';
+            link.style.textDecoration = 'underline';
+            link.title = 'কল করতে ক্লিক করুন';
+
+            fragment.appendChild(link);
+            lastIndex = match.index + raw.length;
+        }
+
+        if (lastIndex > 0) {
+            fragment.appendChild(
+                document.createTextNode(text.slice(lastIndex))
+            );
+            node.parentNode.replaceChild(fragment, node);
+        }
+    }
+
+    function scan(root) {
+        if (root.nodeType === 3) {
+            makePhoneLink(root);
+            return;
+        }
+
+        if (root.nodeType !== 1 &&
+            root.nodeType !== 9 &&
+            root.nodeType !== 11) return;
+
+        const walker = document.createTreeWalker(
+            root,
+            NodeFilter.SHOW_TEXT
+        );
+
+        const nodes = [];
+        while (walker.nextNode()) nodes.push(walker.currentNode);
+
+        nodes.forEach(makePhoneLink);
+    }
+
+    scan(document.body);
+
+    const observer = new MutationObserver(records => {
+        records.forEach(record => {
+            record.addedNodes.forEach(scan);
+        });
+    });
+
+    observer.observe(document.body, {
+        childList: true,
+        subtree: true
+    });
+})();
+</script>
+<style>
+/* ডেস্কটপে ছাত্র তালিকার স্ক্রলবার দৃশ্যমান রাখবে */
+@media (min-width: 768px) {
+    .student-table-scroll-area {
+        max-height: 70vh !important;
+        overflow-x: auto !important;
+        overflow-y: auto !important;
+        position: relative;
+        scrollbar-width: auto;
+        scrollbar-color: #059669 #e2e8f0;
+    }
+
+    .student-table-scroll-area::-webkit-scrollbar {
+        width: 12px;
+        height: 15px;
+    }
+
+    .student-table-scroll-area::-webkit-scrollbar-thumb {
+        background: #059669;
+        border: 2px solid #e2e8f0;
+        border-radius: 10px;
+    }
+
+    .student-table-scroll-area::-webkit-scrollbar-track {
+        background: #e2e8f0;
+    }
+
+    .student-table-scroll-area thead {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+    }
+}
+</style>
 </body>
 </html>
