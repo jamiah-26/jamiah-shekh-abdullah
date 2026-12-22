@@ -54762,7 +54762,7 @@ function admGetOldStudentsCount(deptKey, className) {
     const excludedRemarks = ['বিদায়', 'বহিষ্কৃত', 'ভর্তির অনুপযুক্ত'];
     
     return studentsCache.filter(s => {
-        if (!sameDept(s.dept, dept)Key) return false;
+        if (!sameDept(s.dept, deptKey)) return false;
         
         // ★ নামের মিল (আরবি + বাংলা) কঠোরভাবে চেক করা
         const cleanStr = (str) => String(str || '').replace(/\(.*?\)/g, '').replace(/[أ-يa-zA-Z]/g, '').replace(/\s+/g, '').trim();
