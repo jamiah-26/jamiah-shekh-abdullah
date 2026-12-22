@@ -3278,8 +3278,16 @@ header button {
             <p class="text-xs text-slate-500 mb-3">একাধিক জামাত নির্বাচন করা যাবে (একজন শিক্ষক একাধিক জামাতের দায়িত্বে থাকতে পারেন)</p>
             <div id="tp-class-list" class="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-80 overflow-y-auto"></div>
             <div class="mt-4 flex justify-end gap-2">
-                <button onclick="tpGenerateUser()" class="px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold rounded-lg transition flex items-center gap-2">
-                    <i class="fa-solid fa-magic"></i> Email ও Password তৈরি করুন
+                <button
+                    id="tp-class-submit-btn"
+                    type="button"
+                    onclick="tpGenerateUser()"
+                    class="px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold rounded-lg transition flex items-center gap-2">
+
+                    <i id="tp-class-submit-icon" class="fa-solid fa-magic"></i>
+
+                    <span id="tp-class-submit-text">Email ও Password তৈরি করুন</span>
+
                 </button>
             </div>
         </div>
@@ -33309,7 +33317,95 @@ window.renderTeacherLoginInfoPage = async function(container) {
                 ...d.data()
             });
         });
+        // ==========================================
+        // শিক্ষক ব্যবহার সেশনের তথ্য
+        // ==========================================
 
+        const usageSnap = await getDocs(
+            collection(window.fbDB, 'teacherUsageSessions')
+        );
+
+        const usageSessions = [];
+
+        usageSnap.forEach(d => {
+            usageSessions.push({
+                id: d.id,
+                ...d.data()
+            });
+        });
+
+
+        // শিক্ষকভিত্তিক ব্যবহার হিসাব
+        const usageMap = {};
+
+        usageSessions.forEach(session => {
+
+            const key = session.uid || session.email;
+
+            if (!usageMap[key]) {
+                usageMap[key] = {
+                    uid: session.uid,
+                    name: session.teacherName || 'অজ্ঞাত',
+                    email: session.email || '',
+                    dept: session.dept || '',
+
+                    totalIn: 0,
+                    totalOut: 0,
+                    totalMs: 0,
+
+                    lastIn: null,
+                    lastOut: null
+                };
+            }
+
+            const t = usageMap[key];
+
+            t.totalIn++;
+
+            if (session.status === 'ended') {
+                t.totalOut++;
+            }
+
+            t.totalMs += Number(session.totalActiveMs || 0);
+
+            const startTime = session.startedAt?.seconds || 0;
+            const endTime = session.endedAt?.seconds || 0;
+
+            if (startTime > (t.lastIn?.seconds || 0)) {
+                t.lastIn = session.startedAt;
+            }
+
+            if (endTime > (t.lastOut?.seconds || 0)) {
+                t.lastOut = session.endedAt;
+            }
+        });
+
+        const usageTeachers = Object.values(usageMap);
+
+
+        // সময়কে ঘণ্টা ও মিনিটে রূপান্তর
+        const formatUsageDuration = ms => {
+
+            const totalMinutes = Math.floor(
+                Math.max(0, ms) / 60000
+            );
+
+            const hours = Math.floor(totalMinutes / 60);
+            const minutes = totalMinutes % 60;
+
+            return `${toBanglaNumber(hours)} ঘণ্টা ${toBanglaNumber(minutes)} মিনিট`;
+        };
+
+
+        // তারিখ প্রদর্শন
+        const formatUsageDate = timestamp => {
+
+            if (!timestamp?.seconds) return '—';
+
+            return new Date(
+                timestamp.seconds * 1000
+            ).toLocaleString('bn-BD');
+        };
         // UID দিয়ে প্রকৃত শিক্ষকের নাম সংগ্রহ
         const teacherNameCache = {};
 
@@ -33643,7 +33739,107 @@ window.renderTeacherLoginInfoPage = async function(container) {
 
                 </div>
             </div>
+            <!-- ==========================================
+                শিক্ষক অ্যাপ ব্যবহার হিসাব
+            ========================================== -->
 
+            <div class="bg-white border border-teal-200 rounded-xl overflow-hidden shadow-sm mb-5">
+
+                <div class="bg-teal-50 px-5 py-4 border-b border-teal-200">
+
+                    <h4 class="font-bold text-teal-900">
+                        <i class="fa-solid fa-chart-line text-teal-600"></i>
+                        শিক্ষক অ্যাপ ব্যবহার ও ইন-আউট হিসাব
+                    </h4>
+
+                    <p class="text-xs text-teal-700 mt-1">
+                        অ্যাপে প্রবেশ, বের হওয়া এবং মোট ব্যবহারকাল।
+                    </p>
+
+                </div>
+
+                <div class="overflow-x-auto">
+
+                    <table class="w-full text-sm border-collapse"
+                        style="min-width:1050px;">
+
+                        <thead class="bg-teal-700 text-white">
+
+                            <tr>
+                                <th class="p-3 text-xs">ক্রম</th>
+                                <th class="p-3 text-xs">শিক্ষকের নাম</th>
+                                <th class="p-3 text-xs">বিভাগ</th>
+                                <th class="p-3 text-xs">মোট ইন</th>
+                                <th class="p-3 text-xs">মোট আউট</th>
+                                <th class="p-3 text-xs">মোট ব্যবহারকাল</th>
+                                <th class="p-3 text-xs">সর্বশেষ প্রবেশ</th>
+                                <th class="p-3 text-xs">সর্বশেষ বের হওয়া</th>
+                            </tr>
+
+                        </thead>
+
+                        <tbody>
+
+                            ${usageTeachers.map((t, i) => `
+
+                                <tr class="border-b hover:bg-teal-50">
+
+                                    <td class="p-3 text-center text-xs">
+                                        ${toBanglaNumber(i + 1)}
+                                    </td>
+
+                                    <td class="p-3 text-sm font-bold">
+                                        ${safe(t.name)}
+                                    </td>
+
+                                    <td class="p-3 text-xs">
+                                        ${safe(t.dept)}
+                                    </td>
+
+                                    <td class="p-3 text-center">
+                                        <span class="bg-blue-100 text-blue-800 rounded-full px-3 py-1 text-xs font-bold">
+                                            ${toBanglaNumber(t.totalIn)}
+                                        </span>
+                                    </td>
+
+                                    <td class="p-3 text-center">
+                                        <span class="bg-slate-100 text-slate-700 rounded-full px-3 py-1 text-xs font-bold">
+                                            ${toBanglaNumber(t.totalOut)}
+                                        </span>
+                                    </td>
+
+                                    <td class="p-3 text-center text-xs font-bold text-teal-800">
+                                        ${formatUsageDuration(t.totalMs)}
+                                    </td>
+
+                                    <td class="p-3 text-center text-[10px]">
+                                        ${formatUsageDate(t.lastIn)}
+                                    </td>
+
+                                    <td class="p-3 text-center text-[10px]">
+                                        ${formatUsageDate(t.lastOut)}
+                                    </td>
+
+                                </tr>
+
+                            `).join('') || `
+
+                                <tr>
+                                    <td colspan="8"
+                                        class="p-8 text-center text-slate-400">
+                                        এখনো কোনো ব্যবহার সেশন পাওয়া যায়নি।
+                                    </td>
+                                </tr>
+
+                            `}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </div>
             <!-- লগইন ইতিহাস মুছে ফেলার প্যানেল -->
             <div class="bg-rose-50 border border-rose-200 rounded-xl p-4 mb-4">
 
@@ -34124,7 +34320,10 @@ function normalizeDeptKey(value) {
         'hifz',
         'hifzulquran',
         'হিফয',
-        'হিফযুলকুরআন'
+        'হিফযুলকুরআন',
+        'হিফযুলকুরআনবিভাগ',
+        'হিফজুলকুরআন',
+        'হিফজুলকুরআনবিভাগ'
     ];
 
     if (hifzAliases.includes(compact)) {
@@ -39269,6 +39468,7 @@ window.doGoogleLogin = async function() {
 window.doLogout = async function() {
     if (!confirm('লগআউট করতে চান?')) return;
     try {
+        await window.endTeacherUsageSession('logout');
         await window.fbAuth.signOut();
         localStorage.removeItem('aljamiah_last_open_page_v1');
         console.log('✅ Logged out');
@@ -39376,6 +39576,174 @@ window.addEventListener('load', async () => {
         }
     }, 100);
 });
+// =====================================================
+// TEACHER APP USAGE TRACKING
+// শিক্ষক অ্যাপে প্রবেশ, বের হওয়া ও ব্যবহারের সময়
+// =====================================================
+
+let teacherUsageTimer = null;
+let teacherUsageLastTick = 0;
+
+window.startTeacherUsageSession = async function(user, userData) {
+    try {
+        if (!user?.uid || userData?.role !== 'teacher') return;
+
+        // আগের timer বন্ধ
+        if (teacherUsageTimer) {
+            clearInterval(teacherUsageTimer);
+            teacherUsageTimer = null;
+        }
+
+        const {
+            collection,
+            addDoc,
+            serverTimestamp
+        } = window.fbFuncs;
+
+        const sessionRef = await addDoc(
+            collection(window.fbDB, 'teacherUsageSessions'),
+            {
+                uid: user.uid,
+                teacherName:
+                    userData.teacherName ||
+                    userData.name ||
+                    user.displayName ||
+                    'অজ্ঞাত',
+
+                email: user.email || '',
+                dept: userData.dept || userData.department || '',
+
+                startedAt: serverTimestamp(),
+                lastSeenAt: serverTimestamp(),
+
+                totalActiveMs: 0,
+                status: 'active',
+                endedAt: null,
+                endReason: ''
+            }
+        );
+
+        sessionStorage.setItem(
+            'teacher_usage_session_id',
+            sessionRef.id
+        );
+
+        teacherUsageLastTick = Date.now();
+
+        console.log('শিক্ষক ব্যবহার সেশন শুরু:', sessionRef.id);
+
+        // প্রতি ১ মিনিটে ব্যবহারকাল আপডেট
+        teacherUsageTimer = setInterval(async () => {
+
+            if (document.visibilityState !== 'visible') {
+                teacherUsageLastTick = Date.now();
+                return;
+            }
+
+            const now = Date.now();
+
+            const elapsed = Math.max(
+                0,
+                Math.min(now - teacherUsageLastTick, 90000)
+            );
+
+            teacherUsageLastTick = now;
+
+            try {
+                const {
+                    doc,
+                    updateDoc,
+                    increment,
+                    serverTimestamp
+                } = window.fbFuncs;
+
+                await updateDoc(
+                    doc(
+                        window.fbDB,
+                        'teacherUsageSessions',
+                        sessionRef.id
+                    ),
+                    {
+                        totalActiveMs: increment(elapsed),
+                        lastSeenAt: serverTimestamp()
+                    }
+                );
+
+            } catch (err) {
+                console.error('Usage heartbeat error:', err);
+            }
+
+        }, 60000);
+
+    } catch (err) {
+        console.error('Teacher usage session start failed:', err);
+    }
+};
+
+
+// =====================================================
+// শিক্ষক অ্যাপ থেকে বের হলে সেশন শেষ
+// =====================================================
+
+window.endTeacherUsageSession = async function(reason = 'logout') {
+
+    const sessionId = sessionStorage.getItem(
+        'teacher_usage_session_id'
+    );
+
+    if (!sessionId) return;
+
+    // একই সেশন একাধিকবার বন্ধ হওয়া আটকানো
+    sessionStorage.removeItem('teacher_usage_session_id');
+
+    if (teacherUsageTimer) {
+        clearInterval(teacherUsageTimer);
+        teacherUsageTimer = null;
+    }
+
+    const now = Date.now();
+
+    const elapsed = Math.max(
+        0,
+        Math.min(now - teacherUsageLastTick, 90000)
+    );
+
+    try {
+
+        const {
+            doc,
+            updateDoc,
+            increment,
+            serverTimestamp
+        } = window.fbFuncs;
+
+        await updateDoc(
+            doc(window.fbDB, 'teacherUsageSessions', sessionId),
+            {
+                totalActiveMs: increment(elapsed),
+                lastSeenAt: serverTimestamp(),
+                endedAt: serverTimestamp(),
+                status: 'ended',
+                endReason: reason
+            }
+        );
+
+        console.log('শিক্ষক ব্যবহার সেশন শেষ:', sessionId);
+
+    } catch (err) {
+        console.error('Usage session end failed:', err);
+    }
+};
+
+
+// ব্রাউজার বা ট্যাব বন্ধ হলে সেশন বন্ধের চেষ্টা
+window.addEventListener('pagehide', () => {
+
+    if (sessionStorage.getItem('teacher_usage_session_id')) {
+        window.endTeacherUsageSession('pagehide');
+    }
+
+});
 
 async function handleUserLogin(user) {
     console.log('🔍 handleUserLogin শুরু — UID:', user.uid);
@@ -39460,6 +39828,7 @@ async function handleUserLogin(user) {
                 );
 
                 console.log('✅ শিক্ষক লগইন ইতিহাস সংরক্ষিত হয়েছে');
+                await window.startTeacherUsageSession(user, userData);
 
             } catch (error) {
                 console.error('শিক্ষক লগইন ইতিহাস সংরক্ষণ ব্যর্থ:', error);
@@ -45140,15 +45509,30 @@ window.openTeacherPicker = function(currentTeacherName, callback, editMeta) {
             _tpState.teacher = found;
             
             // Existing assignments থেকে এই শিক্ষকের classes বের করি
-            const deptKeyMap = { 'শরীয়াহ': 'shariah', 'হিফযুল কুরআন': 'hifz', 'নূরানী-নাযেরা': 'noorani', 'অনাবাসিক': 'non_res' };
-            const deptKey = deptKeyMap[found.dept];
+            const deptKey = normalizeDeptKey(found.dept);
+
             const assignments = configData?.assignments || {};
             const myClasses = [];
+
             Object.keys(assignments).forEach(key => {
-                if (key.startsWith(deptKey + '::') && (assignments[key] || []).includes(found.name)) {
-                    myClasses.push(key.split('::')[1]);
+
+                const parts = key.split('::');
+
+                if (parts.length !== 2) return;
+
+                const assignmentDept = normalizeDeptKey(parts[0]);
+
+                if (
+                    assignmentDept === deptKey &&
+                    Array.isArray(assignments[key]) &&
+                    assignments[key].includes(found.name)
+                ) {
+                    myClasses.push(parts[1]);
                 }
+
             });
+
+            _tpState.classes = [...new Set(myClasses)];
             _tpState.classes = myClasses;
             
             document.getElementById('tp-dept-display').textContent = found.dept;
@@ -45177,10 +45561,40 @@ window.closeTeacherPicker = function() {
 };
 
 function tpShowStep(n) {
+
     [1, 2, 3, 4].forEach(i => {
         const el = document.getElementById('tp-step-' + i);
-        if (el) el.classList.toggle('hidden', i !== n);
+
+        if (el) {
+            el.classList.toggle('hidden', i !== n);
+        }
     });
+
+    // জামাত নির্বাচনের ধাপে বাটনের নাম নির্ধারণ
+    if (n === 3) {
+
+        const btnText = document.getElementById('tp-class-submit-text');
+        const btnIcon = document.getElementById('tp-class-submit-icon');
+
+        if (_tpState.mode === 'edit') {
+
+            // পুরোনো ইউজার এডিট
+            if (btnText) btnText.textContent = 'পরিবর্তন সেভ করুন';
+
+            if (btnIcon) {
+                btnIcon.className = 'fa-solid fa-floppy-disk';
+            }
+
+        } else {
+
+            // নতুন ইউজার তৈরি
+            if (btnText) btnText.textContent = 'Email ও Password তৈরি করুন';
+
+            if (btnIcon) {
+                btnIcon.className = 'fa-solid fa-magic';
+            }
+        }
+    }
 }
 
 window.tpSelectDept = function(dept) {
@@ -45240,9 +45654,10 @@ function tpRenderClassList() {
     const container = document.getElementById('tp-class-list');
     container.innerHTML = '';
     
-    // বিভাগ key ম্যাপ
-    const deptKeyMap = { 'শরীয়াহ': 'shariah', 'হিফযুল কুরআন': 'hifz', 'নূরানী-নাযেরা': 'noorani', 'অনাবাসিক': 'non_res' };
-    const deptKey = deptKeyMap[_tpState.dept];
+    // বিভাগের নামকে সঠিক canonical key-তে রূপান্তর
+    const deptKey = normalizeDeptKey(_tpState.dept);
+
+    // সংশ্লিষ্ট বিভাগের শ্রেণি/গ্রুপ লোড
     const classes = getClassesForDept(deptKey);
     
     if (classes.length === 0) {
@@ -45254,7 +45669,12 @@ function tpRenderClassList() {
         const div = document.createElement('label');
         div.className = 'p-3 border border-slate-200 rounded-lg cursor-pointer hover:bg-emerald-50 transition flex items-center gap-3';
         div.innerHTML = `
-            <input type="checkbox" value="${c}" onchange="tpToggleClass(this)" class="w-4 h-4 rounded text-emerald-600">
+            <input
+                type="checkbox"
+                value="${c}"
+                onchange="tpToggleClass(this)"
+                ${_tpState.classes.includes(c) ? 'checked' : ''}
+                class="w-4 h-4 rounded text-emerald-600">
             <span class="text-sm font-arabic font-bold">${c}</span>
         `;
         container.appendChild(div);
@@ -45396,15 +45816,25 @@ async function tpSaveNewUser() {
 async function tpSaveEdit() {
     // Edit mode-এ class update
     const t = _tpState.teacher;
-    const deptKeyMap = { 'শরীয়াহ': 'shariah', 'হিফযুল কুরআন': 'hifz', 'নূরানী-নাযেরা': 'noorani', 'অনাবাসিক': 'non_res' };
-    const deptKey = deptKeyMap[t.dept];
+
+    // সঠিক বিভাগের canonical key
+    const deptKey = normalizeDeptKey(t.dept);
     
     // পুরনো assignment থেকে মুছি
     if (!configData.assignments) configData.assignments = {};
     Object.keys(configData.assignments).forEach(key => {
-        if (key.startsWith(deptKey + '::')) {
-            configData.assignments[key] = configData.assignments[key].filter(n => n !== t.name);
+
+        const parts = key.split('::');
+
+        if (
+            parts.length === 2 &&
+            normalizeDeptKey(parts[0]) === deptKey
+        ) {
+            configData.assignments[key] =
+                (configData.assignments[key] || [])
+                    .filter(n => n !== t.name);
         }
+
     });
     
     // নতুন যোগ
@@ -45453,40 +45883,46 @@ window.filterTeacherPicker = function() {
     });
 };
 window.tpFinalizeSave = async function() {
-    if (!_tpState.teacher) { showToast('⚠️ শিক্ষক নির্বাচন করুন', 'warn'); return; }
-    if (_tpState.classes.length === 0) { showToast('⚠️ কমপক্ষে একটি জামাত নির্বাচন করুন', 'warn'); return; }
-        // ★ কনফ্লিক্ট চেক
-    const conflictsInForm = [];
-    info.rows.forEach(p => {
-        if (p.isBreak) return;
-        const card = document.getElementById('rcard-' + p.key);
-        if (card && card.classList.contains('conflict')) {
-            const bookSel = document.getElementById('rselect-' + p.key);
-            conflictsInForm.push({ periodKey: p.key, bookName: bookSel?.value });
+
+    // শিক্ষক নির্বাচন যাচাই
+    if (!_tpState.teacher) {
+        showToast('⚠️ শিক্ষক নির্বাচন করুন', 'warn');
+        return;
+    }
+
+    // কমপক্ষে একটি শ্রেণি নির্বাচন যাচাই
+    if (!_tpState.classes || _tpState.classes.length === 0) {
+        showToast('⚠️ কমপক্ষে একটি জামাত নির্বাচন করুন', 'warn');
+        return;
+    }
+
+    try {
+
+        showToast('⏳ সেভ হচ্ছে...', 'info');
+
+        // এডিট মোড হলে পুরোনো ইউজার আপডেট
+        if (_tpState.mode === 'edit') {
+
+            await tpSaveEdit();
+
+        } else {
+
+            // নতুন ইউজার হলে নতুন অ্যাকাউন্ট তৈরি
+            await tpSaveNewUser();
+
         }
-    });
-    
-    if (conflictsInForm.length > 0) {
-        const proceed = confirm(
-            `⚠️ সতর্কতা: ${conflictsInForm.length}টি ঘণ্টায় কনফ্লিক্ট আছে!\n\n` +
-            `সম্ভাব্য কারণ:\n` +
-            `• একই শ্রেণিতে এই ঘণ্টায় ইতিমধ্যে অন্য কিতাব এন্ট্রি আছে\n` +
-            `• এই শিক্ষক ইতিমধ্যে অন্য শ্রেণিতে এই ঘণ্টায় ক্লাস নিচ্ছেন\n` +
-            `• এই কিতাব ইতিমধ্যে অন্য শিক্ষকের কাছে বন্টিত\n\n` +
-            `আপনি কি তবুও সেভ করতে চান?`
+
+    } catch (err) {
+
+        console.error('❌ চূড়ান্ত সেভ ব্যর্থ:', err);
+
+        showToast(
+            '❌ সেভ করা যায়নি: ' + (err.message || err),
+            'error'
         );
-        if (!proceed) {
-            showToast('❌ সেভ বাতিল করা হয়েছে', 'info');
-            return;
-        }
+
     }
-    showToast('⏳ সেভ হচ্ছে...', 'info');
-    
-    if (_tpState.mode === 'edit') {
-        await tpSaveEdit();
-    } else {
-        await tpSaveNewUser();
-    }
+
 };
 // ═══════════════════ ADMIN: Pending Approvals ═══════════════════
 let adminPendingUsers = [];
@@ -62613,7 +63049,15 @@ window.switchTpTab = async function(tab) {
                             <i class="fa-solid fa-paper-plane sm:mr-1 text-sm sm:text-base"></i>
                             <span>রিপোর্ট প্রেরণ</span>
                         </button>
+                        <button onclick="switchTeacherPortalReportView('mine')"
+                            style="background-color:#0f766e !important;color:#ffffff !important;"
+                            class="rounded-lg p-1.5 sm:p-3 min-h-[48px] text-[10px] sm:text-xs font-bold leading-tight flex flex-col sm:flex-row items-center justify-center gap-1">
 
+                            <i class="fa-solid fa-comments sm:mr-1 text-sm sm:text-base"></i>
+
+                            <span>আমার রিপোর্ট ও উত্তর</span>
+
+                        </button>
                         <button onclick="switchTeacherPortalReportView('student')"
                             style="background-color:#7c3aed !important;color:#ffffff !important;-webkit-appearance:none;appearance:none;"
                             class="rounded-lg p-1.5 sm:p-3 min-h-[48px] text-[10px] sm:text-xs font-bold leading-tight flex flex-col sm:flex-row items-center justify-center gap-1">
@@ -66082,7 +66526,10 @@ window.logoutTeacher = async function() {
     if (!confirm('লগআউট করতে চান?')) return;
     
     try {
-        // ১. ফায়ারবেস থেকে আসল লগআউট
+        // শিক্ষকের ব্যবহার সেশন শেষ
+        await window.endTeacherUsageSession('logout');
+
+        // ফায়ারবেস থেকে আসল লগআউট
         await window.fbAuth.signOut();
         console.log('✅ Firebase Auth logged out');
         
@@ -91093,7 +91540,33 @@ window.renderTeacherReportList = async function(view, searchText = '') {
                                     </button>
                                 </div>
                             ` : `
-                                <div class="flex justify-end mt-3">
+                                ${x.adminReply ? `
+                                    <div class="mt-3 border border-emerald-200 bg-emerald-50 rounded-lg p-3">
+                                        <p class="text-xs font-bold text-emerald-800 mb-1">
+                                            <i class="fa-solid fa-reply"></i> অ্যাডমিনের উত্তর
+                                        </p>
+                                        <p class="text-sm text-slate-700 whitespace-pre-wrap">${escapeHtml(x.adminReply)}</p>
+                                        <p class="text-[10px] text-slate-500 mt-2">
+                                            ${escapeHtml(x.repliedBy || 'এডমিন')}
+                                            ${x.repliedAt?.toDate
+                                                ? ' • ' + x.repliedAt.toDate().toLocaleString('bn-BD')
+                                                : ''}
+                                        </p>
+                                    </div>
+                                ` : `
+                                    <p class="mt-3 text-xs text-amber-700 bg-amber-50 rounded p-2">
+                                        <i class="fa-regular fa-clock"></i>
+                                        এখনো উত্তর দেওয়া হয়নি
+                                    </p>
+                                `}
+
+                                <div class="flex flex-wrap justify-end gap-2 mt-3">
+                                    <button onclick="openTeacherReportReply('${x.id}')"
+                                        class="bg-emerald-600 hover:bg-emerald-700 text-white rounded px-3 py-1.5 text-xs font-bold">
+                                        <i class="fa-solid fa-reply"></i>
+                                        ${x.adminReply ? 'রিপ্লাই এডিট' : 'রিপ্লাই দিন'}
+                                    </button>
+
                                     <button onclick="deleteTeacherReport('${x.id}','${view}')"
                                         class="bg-red-100 text-red-700 rounded px-3 py-1.5 text-xs font-bold">
                                         ডিলিট
@@ -91122,7 +91595,164 @@ window.filterTeacherReportList = function(view, value) {
             .includes(value.toLowerCase()) ? '' : 'none';
     });
 };
+// =========================================================
+// ADMIN: শিক্ষক প্রেরিত রিপোর্টের উত্তর
+// =========================================================
 
+window.openTeacherReportReply = async function(reportId) {
+    try {
+        const { doc, getDoc } = window.fbFuncs;
+
+        const snap = await getDoc(
+            doc(window.fbDB, 'teacherReports', reportId)
+        );
+
+        if (!snap.exists()) {
+            return showToast('রিপোর্ট পাওয়া যায়নি', 'error');
+        }
+
+        const report = snap.data();
+
+        if (report.direction !== 'fromTeacher') {
+            return showToast('শুধু শিক্ষক প্রেরিত রিপোর্টে উত্তর দেওয়া যাবে', 'warn');
+        }
+
+        document.getElementById('teacher-report-reply-modal')?.remove();
+
+        const modal = document.createElement('div');
+        modal.id = 'teacher-report-reply-modal';
+
+        modal.style.cssText = `
+            position:fixed;
+            inset:0;
+            background:rgba(15,23,42,.72);
+            z-index:10000;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            padding:16px;
+        `;
+
+        modal.innerHTML = `
+            <div class="bg-white rounded-xl shadow-xl w-full max-w-lg overflow-hidden">
+
+                <div class="p-4 border-b bg-slate-50">
+                    <h3 class="font-bold text-slate-800">
+                        শিক্ষকের রিপোর্টের উত্তর
+                    </h3>
+
+                    <p class="text-xs text-slate-500 mt-1">
+                        ${escapeHtml(report.teacherName || 'শিক্ষক')}
+                        •
+                        ${escapeHtml(report.title || 'রিপোর্ট')}
+                    </p>
+                </div>
+
+                <div class="p-4 space-y-3">
+
+                    <div class="bg-slate-50 border rounded-lg p-3">
+                        <p class="text-xs font-bold text-slate-500 mb-1">
+                            শিক্ষকের রিপোর্ট
+                        </p>
+
+                        <p class="text-sm whitespace-pre-wrap text-slate-700">${escapeHtml(report.message || '')}</p>
+                    </div>
+
+                    <label class="block text-sm font-bold text-slate-700">
+                        অ্যাডমিনের উত্তর
+                    </label>
+
+                    <textarea
+                        id="teacher-report-reply-text"
+                        rows="5"
+                        class="w-full border rounded-lg p-3 text-sm"
+                        placeholder="শিক্ষককে উত্তর লিখুন...">${escapeHtml(report.adminReply || '')}</textarea>
+
+                </div>
+
+                <div class="p-3 border-t bg-slate-50 flex justify-end gap-2">
+
+                    <button
+                        onclick="document.getElementById('teacher-report-reply-modal').remove()"
+                        class="px-4 py-2 bg-slate-200 rounded-lg text-sm">
+                        বাতিল
+                    </button>
+
+                    <button
+                        onclick="saveTeacherReportReply('${reportId}')"
+                        class="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-bold">
+                        <i class="fa-solid fa-paper-plane"></i>
+                        উত্তর পাঠান
+                    </button>
+
+                </div>
+            </div>
+        `;
+
+        document.body.appendChild(modal);
+
+    } catch (err) {
+        console.error(err);
+        showToast('রিপোর্ট খোলা যায়নি: ' + err.message, 'error');
+    }
+};
+
+
+// =========================================================
+// ADMIN: উত্তর Firestore-এ সংরক্ষণ
+// =========================================================
+
+window.saveTeacherReportReply = async function(reportId) {
+
+    const reply = document
+        .getElementById('teacher-report-reply-text')
+        ?.value.trim();
+
+    if (!reply) {
+        return showToast('উত্তর লিখুন', 'warn');
+    }
+
+    try {
+        const {
+            doc,
+            updateDoc,
+            serverTimestamp
+        } = window.fbFuncs;
+
+        const repliedBy =
+            currentUserData?.name ||
+            window.currentUserData?.name ||
+            'এডমিন';
+
+        await updateDoc(
+            doc(window.fbDB, 'teacherReports', reportId),
+            {
+                adminReply: reply,
+                status: 'replied',
+                repliedBy: repliedBy,
+                repliedAt: serverTimestamp(),
+                repliedByUid:
+                    (window.fbAuth?.currentUser || window.currentUser)?.uid || ''
+            }
+        );
+
+        document
+            .getElementById('teacher-report-reply-modal')
+            ?.remove();
+
+        showToast('শিক্ষককে উত্তর পাঠানো হয়েছে', 'success');
+
+        await window.renderTeacherReportList('incoming');
+
+    } catch (err) {
+        console.error('Teacher report reply save failed:', err);
+
+        showToast(
+            'উত্তর পাঠানো যায়নি: ' + err.message,
+            'error'
+        );
+    }
+};
 window.editTeacherReport = async function(id) {
     try {
         const { doc, getDoc, updateDoc } = window.fbFuncs;
@@ -91287,7 +91917,9 @@ window.switchTeacherPortalReportView = async function(view) {
     } else if (view === 'recruitment') {
 
         await window.renderTeacherPortalRecruitment(root);
+    } else if (view === 'mine') {
 
+        await window.renderTeacherPortalMyReports(root);
     } else {
 
         await renderTeacherPortalReceived(root);
@@ -91422,6 +92054,7 @@ window.submitTeacherPortalReport = async function() {
 
         await addDoc(collection(window.fbDB, 'teacherReports'), {
             direction: 'fromTeacher',
+            teacherUid: (window.fbAuth?.currentUser || window.currentUser)?.uid || '',
             teacherName,
             title,
             message,
