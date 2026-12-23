@@ -3216,6 +3216,71 @@ header button {
         margin: 0 !important;
     }
 }
+
+/* সকল শিক্ষক পেজ: মোবাইল রেসপনসিভ */
+@media (max-width: 640px) {
+    #tp-dynamic-content {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        overflow-x: hidden;
+        box-sizing: border-box;
+    }
+
+    #tp-dynamic-content * {
+        box-sizing: border-box;
+    }
+
+    #tp-dynamic-content img {
+        max-width: 100%;
+    }
+
+    #tp-dynamic-content a {
+        overflow-wrap: anywhere;
+    }
+}
+
+/* সকল শিক্ষক পেজ: মোবাইল রেসপনসিভ */
+@media (max-width: 640px) {
+
+    #tp-dynamic-content {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        padding-left: 8px !important;
+        padding-right: 8px !important;
+        overflow-x: hidden;
+        box-sizing: border-box;
+    }
+
+    #tp-dynamic-content * {
+        box-sizing: border-box;
+    }
+
+    #tp-dynamic-content section {
+        width: 100%;
+        min-width: 0;
+    }
+
+    #tp-dynamic-content section > div.grid {
+        grid-template-columns: minmax(0, 1fr) !important;
+        width: 100%;
+    }
+
+    #tp-dynamic-content section > div.grid > div {
+        width: 100%;
+        min-width: 0;
+    }
+
+    #tp-dynamic-content img {
+        max-width: 100%;
+    }
+
+    #tp-dynamic-content a {
+        overflow-wrap: anywhere;
+    }
+}
+
 </style>
 
 </head>
@@ -31502,6 +31567,28 @@ function renderTeacherDetailContent() {
     const container = document.getElementById('teacher-detail-content');
     if (!container) return;
 
+    if (_currentTeacherSub === 'all-teachers') {
+
+        container.innerHTML = `
+            <div class="text-center py-10 text-slate-500">
+                <i class="fa-solid fa-spinner fa-spin text-2xl"></i>
+                <p class="mt-2">শিক্ষক তালিকা লোড হচ্ছে...</p>
+            </div>
+        `;
+
+        if (typeof window.renderAllTeachersDirectory !== 'function') {
+            container.innerHTML = `
+                <div class="text-center p-6 text-red-600">
+                    সকল শিক্ষক পেজের ফাংশন পাওয়া যায়নি।
+                </div>
+            `;
+            return;
+        }
+
+        window.renderAllTeachersDirectory(container);
+        return;
+    }
+
     if (!_currentTeacherSub) {
         container.innerHTML = `<div class="text-center py-16 text-slate-400"><p class="text-sm">কোন বিভাগ নির্বাচন করা হয়নি</p></div>`;
         return;
@@ -32904,8 +32991,8 @@ function renderTeacherDetailContent() {
             renderTeacherSpecialPage(container, _currentTeacherSub);
             return;
         }
-    }
-   
+    }  
+
     const deptKeyMap = {
         shariah: 'শরীয়াহ',
         hifz: 'হিফযুল কুরআন',
@@ -39624,7 +39711,6 @@ let _pendingUid = null;
 let _pendingCard = null;
 
 window.doLogin = async function() {
-    sessionStorage.setItem('madrasa_login_mode', 'admin');
     const email = document.getElementById('login-email').value.trim();
     const pass = document.getElementById('login-password').value;
     const errEl = document.getElementById('login-error');
@@ -39641,19 +39727,33 @@ window.doLogin = async function() {
     btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> লগইন হচ্ছে...';
 
     try {
-        const { signInWithEmailAndPassword } = window.fbFuncs;
-        await signInWithEmailAndPassword(window.fbAuth, email, pass);
-        // onAuthStateChanged handle করবে
+        await window.fbFuncs.signInWithEmailAndPassword(
+            window.fbAuth,
+            email,
+            pass
+        );
+        // Firebase Auth Listener নিজেই পরবর্তী কাজ করবে।
+
     } catch (err) {
-        console.error('❌ Login error:', err.code, err.message);
+        console.error('Admin Login Error:', err.code, err.message);
+
         let msg = 'লগইন ব্যর্থ হয়েছে';
-        if (err.code === 'auth/user-not-found') msg = 'এই Email দিয়ে কোনো অ্যাকাউন্ট নেই';
-        else if (err.code === 'auth/wrong-password') msg = 'Password ভুল';
-        else if (err.code === 'auth/invalid-email') msg = 'Email ফরম্যাট ভুল';
-        else if (err.code === 'auth/invalid-credential') msg = 'Email বা Password ভুল';
-        else msg = err.message;
+
+        if (err.code === 'auth/user-not-found') {
+            msg = 'এই Email দিয়ে কোনো অ্যাকাউন্ট নেই';
+        } else if (err.code === 'auth/wrong-password' ||
+                   err.code === 'auth/invalid-credential') {
+            msg = 'Email বা Password ভুল';
+        } else if (err.code === 'auth/invalid-email') {
+            msg = 'Email ফরম্যাট ভুল';
+        } else {
+            msg = err.message;
+        }
+
         errEl.textContent = msg;
         errEl.classList.remove('hidden');
+
+    } finally {
         btn.disabled = false;
         btn.innerHTML = '<i class="fa-solid fa-sign-in-alt"></i> <span>Email/Password দিয়ে লগইন</span>';
     }
@@ -39671,7 +39771,6 @@ document.addEventListener('keydown', e => {
 });
 
 window.doGoogleLogin = async function() {
-    sessionStorage.setItem('madrasa_login_mode', 'admin');
     const errEl = document.getElementById('login-error');
     const btn = document.getElementById('google-login-btn');
     errEl.classList.add('hidden');
@@ -39979,56 +40078,11 @@ window.addEventListener('pagehide', () => {
 
 });
 
-// অ্যাডমিন অ্যাকাউন্টের শিক্ষক পরিচয় নির্ধারণ
-window.getAdminTeacherProfile = async function(userData) {
-    const adminName = String(userData.name || '').trim();
-
-    if (!adminName) {
-        throw new Error('অ্যাডমিনের নাম পাওয়া যায়নি।');
-    }
-
-    // শিক্ষক পরিচিতি লোড
-    const directory = await window.loadTeacherDirectoryFromFirestore(true);
-
-    // নাম হুবহু মিলিয়ে শিক্ষক খোঁজা
-    const matches = directory.filter(t =>
-        String(t.teacherName || '').trim() === adminName
-    );
-
-    if (matches.length !== 1) {
-        throw new Error(
-            matches.length === 0
-                ? 'এই নামে শিক্ষক পরিচিতি পাওয়া যায়নি।'
-                : 'একই নামে একাধিক শিক্ষক পাওয়া গেছে। কার্ড নম্বর দিয়ে পরিচয় নির্ধারণ করতে হবে।'
-        );
-    }
-
-    const teacher = matches[0];
-
-    return {
-        ...userData,
-
-        // চলমান সেশনে শিক্ষক পরিচয়
-        role: 'teacher',
-        name: teacher.teacherName,
-        teacherName: teacher.teacherName,
-        cardNumber: teacher.cardNumber,
-        dept: teacher.department,
-        department: teacher.department,
-        post: teacher.position,
-
-        // মূল অ্যাকাউন্টের পরিচয় অক্ষত রাখার জন্য
-        originalRole: 'admin',
-        portalMode: 'teacher',
-        teacherDirectoryId: teacher.id
-    };
-};
-
 async function handleUserLogin(user) {
     console.log('🔍 handleUserLogin শুরু — UID:', user.uid);
     currentUser = user;
 
-    const ADMIN_EMAIL = "n.mim6094@gmai.com"; 
+    const ADMIN_EMAIL = "n.mim6094@gmail.com"; 
     let userData = null;
     
     try {
@@ -40084,47 +40138,7 @@ async function handleUserLogin(user) {
         document.getElementById('pending-screen').classList.add('flex');
         return;
     }
-    // একই অ্যাডমিন অ্যাকাউন্ট শিক্ষক বাটন দিয়ে প্রবেশ করলে
-    // চলমান সেশনে তাকে শিক্ষক হিসেবে বিবেচনা করা হবে।
-    const requestedMode =
-        sessionStorage.getItem('madrasa_login_mode') || 'admin';
-
-    if (
-        userData &&
-        userData.role === 'admin' &&
-        requestedMode === 'teacher'
-    ) {
-        try {
-            // শিক্ষক পোর্টালের প্রয়োজনীয় কনফিগ আগে লোড
-            if (typeof loadConfigFromFirestore === 'function') {
-                await loadConfigFromFirestore();
-            }
-
-            // অ্যাডমিনের নাম দিয়ে শিক্ষক পরিচয় বের করা
-            userData = await window.getAdminTeacherProfile(userData);
-
-            console.log(
-                '✅ Admin entered as teacher:',
-                userData.teacherName
-            );
-
-        } catch (error) {
-            console.error('Admin teacher mode error:', error);
-
-            alert(
-                'শিক্ষক হিসেবে প্রবেশ করা যায়নি।\n' +
-                error.message
-            );
-
-            const { signOut } = await import(
-                "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js"
-            );
-
-            await signOut(window.fbAuth);
-            showLogin();
-            return;
-        }
-    }
+    
     // এডমিন বা শিক্ষক লগইন সফল হলে
     if (userData && (userData.role === 'admin' || userData.role === 'teacher')) {
         // ==========================================
@@ -61998,7 +62012,6 @@ window.closeTeacherLogin = function() {
 
 // ═══════════════════ শিক্ষক Google লগইন ═══════════════════
 window.doTeacherGoogleLogin = async function() {
-    sessionStorage.setItem('madrasa_login_mode', 'teacher');
     const errEl = document.getElementById('teacher-login-error');
     const btn = document.getElementById('teacher-google-btn');
     errEl.classList.add('hidden');
@@ -62025,7 +62038,6 @@ window.doTeacherGoogleLogin = async function() {
 
 // ═══════════════════ শিক্ষক Email/Password লগইন ═══════════════════
 window.doTeacherEmailLogin = async function() {
-    sessionStorage.setItem('madrasa_login_mode', 'teacher');
     const email = document.getElementById('teacher-login-email').value.trim();
     const pass = document.getElementById('teacher-login-password').value;
     const errEl = document.getElementById('teacher-login-error');
@@ -63173,35 +63185,44 @@ window.showTeacherPortal = function() {
 
                             <!-- বাম পাশে শিক্ষকের ছবি -->
                             <div class="w-[100px] md:w-[145px] flex-shrink-0 p-2 md:p-3 flex items-center justify-center">
+
                                 <div class="w-[84px] h-[84px] md:w-[120px] md:h-[120px] rounded-xl overflow-hidden border-2 border-teal-100 bg-teal-50 shadow-sm relative">
-                                    <img id="tp-teacher-profile-photo"
+
+                                    <!-- শিক্ষকের প্রোফাইল ছবি -->
+                                    <img
+                                        id="tp-teacher-profile-photo"
                                         src=""
                                         alt="শিক্ষকের ছবি"
-                                        class="absolute inset-0 w-full h-full object-cover hidden">
-                                        <div id="tp-teacher-profile-placeholder"
-                                            class="w-full h-full flex items-center justify-center text-teal-600 text-4xl">
-                                            <i class="fa-solid fa-user-tie"></i>
-                                        </div>
+                                        class="absolute inset-0 w-full h-full object-cover hidden"
+                                    >
 
-                                        <button
-                                            type="button"
-                                            onclick="document.getElementById('tp-profile-photo-input').click()"
-                                            title="প্রোফাইল ছবি পরিবর্তন"
-                                            class="absolute bottom-1 right-1 z-20 w-8 h-8 rounded-full
-                                                bg-teal-700 text-white border-2 border-white shadow
-                                                flex items-center justify-center hover:bg-teal-800">
-                                            <i class="fa-solid fa-camera text-sm"></i>
-                                        </button>
-
-                                        <input
-                                            type="file"
-                                            id="tp-profile-photo-input"
-                                            accept="image/*"
-                                            class="hidden"
-                                            onchange="window.changeTeacherProfilePhoto(this)">                 
-                                        class="w-full h-full flex items-center justify-center text-teal-600 text-4xl">
+                                    <!-- ছবি না থাকলে এই আইকন দেখাবে -->
+                                    <div
+                                        id="tp-teacher-profile-placeholder"
+                                        class="w-full h-full flex items-center justify-center text-teal-600 text-4xl"
+                                    >
                                         <i class="fa-solid fa-user-tie"></i>
                                     </div>
+
+                                    <!-- ছবি পরিবর্তনের বাটন -->
+                                    <button
+                                        type="button"
+                                        onclick="document.getElementById('tp-profile-photo-input').click()"
+                                        title="প্রোফাইল ছবি পরিবর্তন"
+                                        class="absolute bottom-1 right-1 z-20 text-white drop-shadow-md hover:text-teal-200 transition"
+                                    >
+                                        <i class="fa-solid fa-pen text-sm"></i>
+                                    </button>
+
+                                    <!-- ছবি আপলোড ইনপুট -->
+                                    <input
+                                        type="file"
+                                        id="tp-profile-photo-input"
+                                        accept="image/*"
+                                        class="hidden"
+                                        onchange="window.changeTeacherProfilePhoto(this)"
+                                    >
+
                                 </div>
                             </div>
 
@@ -63285,16 +63306,28 @@ window.showTeacherPortal = function() {
                 </div>
 
                 <div class="grid grid-cols-2 md:grid-cols-3 gap-3 mb-6 mt-2">
-                    <!-- ১. ক্লাস রুটিন (নীল) -->
-                    <button onclick="switchTpTab('routine')" class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 flex flex-col items-center justify-center gap-2 hover:shadow-md transition">
-                        <i class="fa-solid fa-calendar-days text-white bg-blue-500 rounded-xl w-10 h-10 flex items-center justify-center text-xl"></i>
-                        <span class="text-sm font-bold text-slate-700">ক্লাস রুটিন</span>
-                    </button>
-
                     <!-- ২. ছাত্র তালিকা (সবুজ) -->
                     <button onclick="switchTpTab('students')" class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 flex flex-col items-center justify-center gap-2 hover:shadow-md transition">
                         <i class="fa-solid fa-users text-white bg-emerald-500 rounded-xl w-10 h-10 flex items-center justify-center text-xl"></i>
                         <span class="text-sm font-bold text-slate-700">ছাত্র তালিকা</span>
+                    </button>
+
+                    <!-- ১৩. হাজিরা (টিল) -->
+                    <button onclick="switchTpTab('attendance')" class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 flex flex-col items-center justify-center gap-2 hover:shadow-md transition">
+                        <i class="fa-solid fa-user-check text-white bg-teal-500 rounded-xl w-10 h-10 flex items-center justify-center text-xl"></i>
+                        <span class="text-sm font-bold text-slate-700">হাজিরা</span>
+                    </button>
+
+                    <!-- ১৪. হিসাব বিভাগ (স্কাইলাইন) -->
+                    <button onclick="switchTpTab('accounting')" class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 flex flex-col items-center justify-center gap-2 hover:shadow-md transition">
+                        <i class="fa-solid fa-calculator text-white bg-sky-500 rounded-xl w-10 h-10 flex items-center justify-center text-xl"></i>
+                        <span class="text-sm font-bold text-slate-700">হিসাব বিভাগ</span>
+                    </button>
+
+                    <!-- ১. ক্লাস রুটিন (নীল) -->
+                    <button onclick="switchTpTab('routine')" class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 flex flex-col items-center justify-center gap-2 hover:shadow-md transition">
+                        <i class="fa-solid fa-calendar-days text-white bg-blue-500 rounded-xl w-10 h-10 flex items-center justify-center text-xl"></i>
+                        <span class="text-sm font-bold text-slate-700">ক্লাস রুটিন</span>
                     </button>
 
                     <!-- ৩. মাকাদীরে আসবাক (বেগুনি) -->
@@ -63363,17 +63396,16 @@ window.showTeacherPortal = function() {
                         <i class="fa-solid fa-scroll text-white bg-violet-500 rounded-xl w-10 h-10 flex items-center justify-center text-xl"></i>
                         <span class="text-sm font-bold text-slate-700">নীতিমালা</span>
                     </button>
+                    <!-- সকল শিক্ষক বাটন -->
+                    <button onclick="switchTpTab('all-teachers')"
+                        id="teacher-sub-btn-all-teachers"
+                        class="bg-white border border-slate-200 rounded-xl p-4 shadow-md hover:shadow-lg transition-all transform hover:-translate-y-1 flex flex-col items-center justify-center gap-2 min-h-[100px]">
 
-                    <!-- ১৩. হাজিরা (টিল) -->
-                    <button onclick="switchTpTab('attendance')" class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 flex flex-col items-center justify-center gap-2 hover:shadow-md transition">
-                        <i class="fa-solid fa-user-check text-white bg-teal-500 rounded-xl w-10 h-10 flex items-center justify-center text-xl"></i>
-                        <span class="text-sm font-bold text-slate-700">হাজিরা</span>
-                    </button>
+                        <i class="fa-solid fa-users text-white bg-sky-600 rounded-xl w-12 h-12 flex items-center justify-center text-2xl"></i>
 
-                    <!-- ১৪. হিসাব বিভাগ (স্কাইলাইন) -->
-                    <button onclick="switchTpTab('accounting')" class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 flex flex-col items-center justify-center gap-2 hover:shadow-md transition">
-                        <i class="fa-solid fa-calculator text-white bg-sky-500 rounded-xl w-10 h-10 flex items-center justify-center text-xl"></i>
-                        <span class="text-sm font-bold text-slate-700">হিসাব বিভাগ</span>
+                        <span class="text-xs md:text-sm font-bold text-slate-800 text-center">
+                            সকল শিক্ষক
+                        </span>
                     </button>
                 </div>
             </div>
@@ -63752,6 +63784,136 @@ window.switchTpTab = async function(tab) {
     const teacherName = currentUserData?.teacherName || currentUserData?.name;
     
     try {
+
+        if (tab === 'all-teachers') {
+
+            try {
+                await window.loadTeacherDirectoryFromFirestore();
+
+                const teachers = window._teacherDirectoryCache || [];
+
+                if (!teachers.length) {
+                    content.innerHTML += `
+                        <div class="bg-white rounded-xl p-6 text-center text-slate-500">
+                            কোনো শিক্ষকের তথ্য পাওয়া যায়নি।
+                        </div>
+                    `;
+                    return;
+                }
+
+                const groups = {};
+
+                teachers.forEach(t => {
+                    const dept = t.department || 'অন্যান্য';
+
+                    if (!groups[dept]) groups[dept] = [];
+                    groups[dept].push(t);
+                });
+
+                let html = `
+                    <div class="bg-white rounded-xl p-4 mb-4 shadow-sm">
+                        <h2 class="text-lg font-extrabold text-slate-800">
+                            <i class="fa-solid fa-users text-sky-600 mr-2"></i>
+                            সকল শিক্ষক
+                        </h2>
+                        <p class="text-sm text-slate-500 mt-1">
+                            মোট শিক্ষক: ${teachers.length} জন
+                        </p>
+                    </div>
+                `;
+
+                Object.keys(groups).forEach(dept => {
+                    html += `
+                        <section class="mb-5">
+                            <h3 class="font-bold text-sky-800 border-b-2 border-sky-200 pb-2 mb-3">
+                                ${escapeHtml(dept)}
+                                <span class="text-xs text-slate-500">
+                                    (${groups[dept].length} জন)
+                                </span>
+                            </h3>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2 sm:gap-3 w-full min-w-0">
+                    `;
+
+                    groups[dept].forEach(t => {
+                        const name = t.teacherName || 'নাম নেই';
+                        const phone = t.phone || '';
+                        const tel = String(phone).replace(/[^\d+]/g, '');
+                        const photo = t.photo || '';
+                        const card = t.cardNumber || '-';
+                        const service = t.appointmentDate
+                            ? getLiveKhidmatDuration(t.appointmentDate)
+                            : 'তথ্য নেই';
+
+                        html += `
+                            <div class="bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 shadow-sm w-full min-w-0 overflow-hidden">
+                                <div class="flex items-center gap-3 min-w-0 w-full">
+                                    <div class="w-14 h-14 sm:w-16 sm:h-16 shrink-0 rounded-xl overflow-hidden bg-slate-100 border">
+                                        ${photo
+                                            ? `<img src="${escapeHtml(photo)}"
+                                                class="w-full h-full object-cover"
+                                                alt="শিক্ষকের ছবি">`
+                                            : `<div class="w-full h-full flex items-center justify-center text-slate-400">
+                                                <i class="fa-solid fa-user text-2xl"></i>
+                                            </div>`
+                                        }
+                                    </div>
+
+                                    <div class="min-w-0 flex-1 overflow-hidden">
+                                        <h4 class="font-bold text-sm sm:text-base text-slate-800 break-words leading-snug">
+                                            ${escapeHtml(name)}
+                                        </h4>
+
+                                        <p class="text-xs text-slate-500 mt-1 break-words">
+                                            কার্ড: ${escapeHtml(card)}
+                                        </p>
+
+                                        ${tel
+                                            ? `<a href="tel:${escapeHtml(tel)}"
+                                                class="text-xs sm:text-sm text-blue-700 underline mt-1 inline-block max-w-full break-all">
+                                                <i class="fa-solid fa-phone"></i>
+                                                ${escapeHtml(phone)}
+                                            </a>`
+                                            : `<p class="text-xs text-slate-400 mt-1">ফোন নেই</p>`
+                                        }
+                                    </div>
+                                </div>
+
+                                <div class="mt-3 rounded-xl bg-emerald-50 p-2 sm:p-3 text-xs sm:text-sm font-bold text-emerald-800 leading-relaxed break-words">
+                                    <i class="fa-solid fa-clock mr-1"></i>
+                                    চলমান খেদমত: ${escapeHtml(service)}
+                                </div>
+                            </div>
+                        `;
+                    });
+
+                    html += `
+                            </div>
+                        </section>
+                    `;
+                });
+
+                content.innerHTML = `
+                    <button onclick="backToTpDashboard()"
+                        class="px-3 py-2 bg-slate-200 rounded-lg text-xs font-bold mb-4">
+                        <i class="fa-solid fa-arrow-left"></i> মেনু
+                    </button>
+                    ${html}
+                `;
+
+            } catch (error) {
+                console.error('সকল শিক্ষক লোড সমস্যা:', error);
+
+                content.innerHTML += `
+                    <div class="bg-red-50 text-red-700 rounded-xl p-4 mt-3">
+                        শিক্ষক তালিকা লোড করা যায়নি।
+                        <p class="text-xs mt-2">${escapeHtml(error.message)}</p>
+                    </div>
+                `;
+            }
+
+            return;
+        }
 
         if (tab === 'report') {
             content.innerHTML = `
@@ -67266,9 +67428,6 @@ window.logoutTeacher = async function() {
     try {
         // শিক্ষকের ব্যবহার সেশন শেষ
         await window.endTeacherUsageSession('logout');
-
-        // লগইন মোড মুছে ফেলি
-        sessionStorage.removeItem('madrasa_login_mode');
 
         // Firebase থেকে লগআউট
         await window.fbAuth.signOut();
@@ -98312,6 +98471,220 @@ console.log('✅ শিক্ষক বেতন-ভাতা মডিউল v2
         subtree: true
     });
 })();
+// ========================================
+// সকল শিক্ষক - বিভাগওয়ারী ডিরেক্টরি
+// ========================================
+
+window.renderAllTeachersDirectory = async function(container) {
+
+    const teachers = Array.isArray(configData?.teachers)
+        ? configData.teachers
+        : [];
+
+    const departments = [
+        'শরীয়াহ',
+        'হিফযুল কুরআন',
+        'নূরানী-নাযেরা',
+        'অনাবাসিক',
+        'অন্যান্য'
+    ];
+
+    const grouped = {};
+
+    teachers.forEach(teacher => {
+        const dept = teacher.dept || 'অন্যান্য';
+
+        if (!grouped[dept]) grouped[dept] = [];
+
+        grouped[dept].push(teacher);
+    });
+
+    let html = `
+        <div class="space-y-5">
+
+            <div class="bg-gradient-to-r from-sky-700 to-cyan-600
+                        text-white rounded-2xl p-5 shadow">
+
+                <h2 class="text-xl font-extrabold">
+                    <i class="fa-solid fa-users mr-2"></i>
+                    সকল শিক্ষক
+                </h2>
+
+                <p class="text-sm mt-1 text-sky-100">
+                    বিভাগওয়ারী শিক্ষক পরিচিতি
+                </p>
+
+                <div class="mt-3 text-sm font-bold">
+                    মোট শিক্ষক: ${teachers.length} জন
+                </div>
+
+            </div>
+    `;
+
+    departments.concat(
+        Object.keys(grouped).filter(d => !departments.includes(d))
+    ).forEach(dept => {
+
+        const list = grouped[dept] || [];
+
+        if (!list.length) return;
+
+        html += `
+            <section class="space-y-3">
+
+                <div class="flex justify-between items-center
+                            border-b-2 border-sky-200 pb-2">
+
+                    <h3 class="font-extrabold text-sky-800 text-lg">
+                        ${escapeHtml(dept)}
+                    </h3>
+
+                    <span class="bg-sky-100 text-sky-800
+                                 rounded-full px-3 py-1 text-xs font-bold">
+                        ${list.length} জন
+                    </span>
+
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2
+                            xl:grid-cols-3 gap-3">
+        `;
+
+        list.forEach(t => {
+
+            const name = t.name || 'নাম নেই';
+            const card = t.card || '-';
+            const phone = t.mobile || '';
+            const photo = t.photo || '';
+
+            const joinDate = t.joinDate || '';
+
+            // ফোন নম্বর ক্লিকযোগ্য করা
+            const tel = String(phone).replace(/[^\d+]/g, '');
+
+            // চলমান খেদমত
+            let service = 'তথ্য নেই';
+
+            if (joinDate) {
+                const start = new Date(joinDate);
+                const now = new Date();
+
+                if (!isNaN(start.getTime()) && start <= now) {
+
+                    let years = now.getFullYear() - start.getFullYear();
+                    let months = now.getMonth() - start.getMonth();
+                    let days = now.getDate() - start.getDate();
+
+                    if (days < 0) {
+                        months--;
+                        days += new Date(
+                            now.getFullYear(),
+                            now.getMonth(),
+                            0
+                        ).getDate();
+                    }
+
+                    if (months < 0) {
+                        years--;
+                        months += 12;
+                    }
+
+                    service =
+                        `${years} বছর ${months} মাস ${days} দিন`;
+                }
+            }
+
+            html += `
+                <div class="bg-white border border-slate-200
+                            rounded-xl p-3 shadow-sm
+                            hover:shadow-md transition">
+
+                    <div class="flex gap-3 items-start">
+
+                        <!-- প্রোফাইল ছবি -->
+                        <div class="w-20 h-20 shrink-0
+                                    rounded-xl overflow-hidden
+                                    bg-slate-100 border">
+
+                            ${photo ? `
+                                <img src="${escapeHtml(photo)}"
+                                     class="w-full h-full object-cover"
+                                     loading="lazy"
+                                     alt="${escapeHtml(name)}">
+                            ` : `
+                                <div class="w-full h-full flex
+                                            items-center justify-center
+                                            text-slate-400">
+                                    <i class="fa-solid fa-user text-3xl"></i>
+                                </div>
+                            `}
+
+                        </div>
+
+                        <!-- শিক্ষকের তথ্য -->
+                        <div class="min-w-0 flex-1">
+
+                            <h4 class="font-extrabold text-slate-800
+                                       text-sm md:text-base break-words">
+                                ${escapeHtml(name)}
+                            </h4>
+
+                            <p class="text-xs text-slate-600 mt-2">
+                                কার্ড নম্বর:
+                                <strong>${escapeHtml(card)}</strong>
+                            </p>
+
+                            ${tel ? `
+                                <a href="tel:${escapeHtml(tel)}"
+                                   class="inline-flex items-center gap-1
+                                          text-blue-700 font-bold
+                                          text-xs mt-2 underline">
+
+                                    <i class="fa-solid fa-phone"></i>
+                                    ${escapeHtml(phone)}
+
+                                </a>
+                            ` : `
+                                <p class="text-xs text-slate-400 mt-2">
+                                    ফোন নম্বর নেই
+                                </p>
+                            `}
+
+                        </div>
+
+                    </div>
+
+                    <!-- চলমান খেদমত -->
+                    <div class="mt-3 bg-emerald-50
+                                border border-emerald-100
+                                rounded-lg p-2">
+
+                        <p class="text-xs text-emerald-700 font-bold">
+                            <i class="fa-solid fa-clock mr-1"></i>
+                            চলমান খেদমত
+                        </p>
+
+                        <p class="text-sm font-extrabold
+                                  text-emerald-900 mt-1">
+                            ${escapeHtml(service)}
+                        </p>
+
+                    </div>
+
+                </div>
+            `;
+        });
+
+        html += `
+                </div>
+            </section>
+        `;
+    });
+
+    html += `</div>`;
+
+    container.innerHTML = html;
+}
 </script>
 <style>
 /* ডেস্কটপে ছাত্র তালিকার স্ক্রলবার দৃশ্যমান রাখবে */
