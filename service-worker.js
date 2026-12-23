@@ -42,7 +42,7 @@ messaging.onBackgroundMessage((payload) => {
 // ==========================================
 // PWA CACHE SYSTEM (সংশোধিত সংস্করণ)
 // ==========================================
-const CACHE_NAME = 'al-jamiah-v2.2.4.5'; 
+const CACHE_NAME = 'al-jamiah-v2.2.4.6'; 
 
 // স্থানীয় মূল রিসোর্স (এগুলো অবশ্যই ক্যাশে করতে হবে, অন্যথায় PWA ইনস্টলেশন ব্যর্থ হবে)
 const CORE_ASSETS = [
