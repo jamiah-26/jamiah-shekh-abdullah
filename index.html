@@ -3217,6 +3217,12 @@ header button {
     }
 }
 
+@media (min-width: 768px) {
+    .tp-book-marks-table {
+        min-width: 500px;
+    }
+}
+
 /* সকল শিক্ষক পেজ: মোবাইল রেসপনসিভ */
 @media (max-width: 640px) {
     #tp-dynamic-content {
@@ -3281,6 +3287,46 @@ header button {
     }
 }
 
+</style>
+
+<style>
+@media (max-width: 767px) {
+    .tp-book-marks-table {
+        width: 100%;
+        table-layout: fixed;
+    }
+
+    .tp-book-marks-table th,
+    .tp-book-marks-table td {
+        padding: 6px 3px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .tp-book-marks-table th:nth-child(1) {
+        width: 7%;
+    }
+
+    .tp-book-marks-table th:nth-child(2) {
+        width: 43%;
+    }
+
+    .tp-book-marks-table th:nth-child(3) {
+        width: 25%;
+    }
+
+    .tp-book-marks-table th:nth-child(4) {
+        width: 25%;
+    }
+
+    .tp-book-marks-table .tp-book-mark-input {
+        width: 100%;
+        min-width: 0;
+        padding: 6px 2px;
+        box-sizing: border-box;
+        font-size: 16px;
+    }
+}
 </style>
 
 </head>
@@ -7667,22 +7713,18 @@ header button {
                 <div class="flex flex-wrap gap-2">
                     <button onclick="switchExamRoutineDept('shariah')" id="er-dept-shariah" 
                             class="er-dept-btn flex-1 md:flex-none px-4 py-2.5 rounded-lg text-sm font-bold transition flex items-center justify-center gap-2 bg-purple-700 text-white shadow-md">
-                        <i class="fa-solid fa-mosque"></i>
                         <span>🕌 শরীয়াহ (আরবি)</span>
                     </button>
                     <button onclick="switchExamRoutineDept('noorani')" id="er-dept-noorani" 
                             class="er-dept-btn flex-1 md:flex-none px-4 py-2.5 rounded-lg text-sm font-bold transition flex items-center justify-center gap-2 text-slate-600 hover:bg-slate-100 border border-slate-200">
-                        <i class="fa-solid fa-book-quran"></i>
                         <span>📖 নূরানী-নাযেরা</span>
                     </button>
                     <button onclick="switchExamRoutineDept('non_res')" id="er-dept-non_res" 
                             class="er-dept-btn flex-1 md:flex-none px-4 py-2.5 rounded-lg text-sm font-bold transition flex items-center justify-center gap-2 text-slate-600 hover:bg-slate-100 border border-slate-200">
-                        <i class="fa-solid fa-school"></i>
                         <span>🏫 অনাবাসিক</span>
                     </button>
                     <button onclick="switchExamRoutineDept('hifz')" id="er-dept-hifz" 
                             class="er-dept-btn flex-1 md:flex-none px-4 py-2.5 rounded-lg text-sm font-bold transition flex items-center justify-center gap-2 text-slate-600 hover:bg-slate-100 border border-slate-200">
-                        <i class="fa-solid fa-quran"></i>
                         <span>📗 হিফযুল কুরআন</span>
                     </button>
                 </div>
@@ -7696,7 +7738,7 @@ header button {
                     <i class="fa-solid fa-heading"></i>
                     <span>ধাপ ১: পরীক্ষার তথ্য</span>
                 </h4>
-                
+
                 <!-- Row 1 -->
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
                     <div>
@@ -7726,7 +7768,7 @@ header button {
                 <div class="grid grid-cols-1 gap-3 mb-3">
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">
-                            শিরোনাম (পরীক্ষার নাম) <span class="text-red-500">*</span>
+                            শিরোনাম <span class="text-red-500">*</span>
                         </label>
                         <input type="text" id="er-exam-title" onchange="onErHeaderChange()" placeholder="যেমন: الاختبار الأول / ১ম সাময়িক পরীক্ষা" class="w-full rounded-lg border-slate-300 border p-2.5 bg-white text-sm">
                     </div>
@@ -7748,29 +7790,66 @@ header button {
                     </div>
                 </div>
 
-                <!-- Row 4: তারিখ রেঞ্জ -->
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
-                    <div>
+                <!-- Row 4: তারিখ রেঞ্জ (শুরু ও শেষ তারিখ) -->
+                <div class="grid grid-cols-2 gap-3 mb-2">
+                    <div class="min-w-0">
                         <label class="block text-xs font-semibold text-slate-700 mb-1">
                             শুরু তারিখ <span class="text-red-500">*</span>
                         </label>
-                        <input type="date" id="er-start-date" onchange="onErDateRangeChange()" class="w-full rounded-lg border-slate-300 border p-2.5 bg-white text-sm">
+                        <input type="date" id="er-start-date"
+                            onchange="onErDateRangeChange()"
+                            class="w-full min-w-0 rounded-lg border border-slate-300 p-2 bg-white text-sm">
                     </div>
-                    <div>
+
+                    <div class="min-w-0">
                         <label class="block text-xs font-semibold text-slate-700 mb-1">
                             শেষ তারিখ <span class="text-red-500">*</span>
                         </label>
-                        <input type="date" id="er-end-date" onchange="onErDateRangeChange()" class="w-full rounded-lg border-slate-300 border p-2.5 bg-white text-sm">
-                    </div>
-                    <div class="flex items-end">
-                        <button onclick="loadDatesFromCalendar()" id="er-load-calendar-btn" class="w-full py-2.5 px-3 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-lg transition flex items-center justify-center gap-2">
-                            <i class="fa-solid fa-calendar-day"></i> ক্যালেন্ডার থেকে লোড
-                        </button>
+                        <input type="date" id="er-end-date"
+                            onchange="onErDateRangeChange()"
+                            class="w-full min-w-0 rounded-lg border border-slate-300 p-2 bg-white text-sm">
                     </div>
                 </div>
 
-                <!-- Row 5: রুটিন তৈরি -->
-                <div class="flex justify-end pt-2 border-t border-purple-200 mt-4">
+                <!-- নির্বাচিত তারিখের লিস্ট (একবারই, সব ডিভাইসে একই) -->
+                <div id="er-selected-dates" class="text-xs text-slate-600 mb-2 empty:hidden"></div>
+
+                <!-- অ্যাকশন বাটনসমূহ:
+                    - মোবাইলে (flex md:hidden): ৩টি বাটনই এক লাইনে সরু ও সমান
+                    - ডেস্কটপে (hidden md:flex): আগের মতোই (ক্যালেন্ডার লোড + দিন নির্বাচন এক লাইনে, রুটিন নিচে ডানে) -->
+                <div class="flex md:hidden gap-2 mb-2">
+                    <button type="button" onclick="openErDatePicker()"
+                        class="flex-1 basis-0 min-w-0 py-2 px-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] leading-tight font-bold rounded-lg transition flex items-center justify-center gap-1 whitespace-nowrap">
+                        <i class="fa-solid fa-calendar-days"></i> দিন নির্বাচন
+                    </button>
+                    <button onclick="loadDatesFromCalendar()"
+                            id="er-load-calendar-btn-mobile"
+                            class="flex-1 basis-0 min-w-0 py-2 px-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] leading-tight font-bold rounded-lg transition flex items-center justify-center gap-1 whitespace-nowrap">
+                        ক্যালেন্ডার লোড
+                    </button>
+                    <button onclick="generateExamRoutine()"
+                            id="er-generate-btn-mobile"
+                            class="flex-1 basis-0 min-w-0 py-2 px-1.5 bg-purple-700 hover:bg-purple-800 text-white text-[10px] leading-tight font-bold rounded-lg shadow-md transition flex items-center justify-center gap-1 whitespace-nowrap">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> রুটিন তৈরি
+                    </button>
+                </div>
+
+                <!-- ডেস্কটপ: ক্যালেন্ডার লোড + দিন নির্বাচন এক লাইনে -->
+                <div class="hidden md:flex gap-3 mb-3">
+                    <button onclick="loadDatesFromCalendar()"
+                            id="er-load-calendar-btn"
+                            class="py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-lg transition flex items-center justify-center gap-2">
+                        ক্যালেন্ডার থেকে লোড
+                    </button>
+                    <button type="button" onclick="openErDatePicker()"
+                        class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-lg text-sm font-bold flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-calendar-days"></i>
+                        পরীক্ষার দিন নির্বাচন
+                    </button>
+                </div>
+
+                <!-- Row 5: রুটিন তৈরি (শুধু ডেস্কটপ) -->
+                <div class="hidden md:flex justify-end pt-2 border-t border-purple-200 mt-4">
                     <button onclick="generateExamRoutine()" id="er-generate-btn" class="px-6 py-2.5 bg-purple-700 hover:bg-purple-800 text-white text-sm font-bold rounded-lg shadow-md transition flex items-center gap-2">
                         <i class="fa-solid fa-wand-magic-sparkles"></i> রুটিন তৈরি করুন
                     </button>
@@ -28437,7 +28516,143 @@ window.onErDateRangeChange = function() {
     erState.startDate = document.getElementById('er-start-date')?.value || '';
     erState.endDate = document.getElementById('er-end-date')?.value || '';
 };
+let erSelectedDates = null;
 
+window.openErDatePicker = function() {
+    document.getElementById('er-date-picker-modal')?.remove();
+
+    const selected = new Set(erSelectedDates || []);
+    const initial = erState.startDate
+        ? new Date(erState.startDate + 'T12:00:00')
+        : new Date();
+
+    let month = new Date(
+        initial.getFullYear(), initial.getMonth(), 1
+    );
+
+    const modal = document.createElement('div');
+    modal.id = 'er-date-picker-modal';
+    modal.className =
+        'fixed inset-0 z-[9999] bg-black/50 flex items-center justify-center p-3';
+
+    modal.innerHTML = `
+        <div class="bg-white rounded-xl p-4 w-full max-w-md">
+            <div class="flex justify-between items-center mb-3">
+                <strong>পরীক্ষার দিন নির্বাচন</strong>
+                <button type="button" id="er-dp-close">✕</button>
+            </div>
+            <div class="flex justify-between items-center mb-3">
+                <button type="button" id="er-dp-prev"
+                    class="border rounded px-3 py-1">‹</button>
+                <strong id="er-dp-month"></strong>
+                <button type="button" id="er-dp-next"
+                    class="border rounded px-3 py-1">›</button>
+            </div>
+            <div id="er-dp-grid"
+                class="grid grid-cols-7 gap-1 text-center"></div>
+            <p id="er-dp-count" class="text-sm mt-3"></p>
+            <div class="flex justify-end gap-2 mt-3">
+                <button type="button" id="er-dp-clear"
+                    class="border rounded px-3 py-2">সব বাদ</button>
+                <button type="button" id="er-dp-apply"
+                    class="bg-emerald-600 text-white rounded px-3 py-2">
+                    নির্বাচন নিশ্চিত
+                </button>
+            </div>
+        </div>`;
+
+    document.body.appendChild(modal);
+    const el = id => modal.querySelector('#' + id);
+
+    function draw() {
+        el('er-dp-month').textContent =
+            month.toLocaleDateString('bn-BD', {
+                month: 'long', year: 'numeric'
+            });
+
+        const grid = el('er-dp-grid');
+        grid.innerHTML = '';
+
+        ['রবি','সোম','মঙ্গল','বুধ','বৃহঃ','শুক্র','শনি']
+            .forEach(name => {
+                const span = document.createElement('span');
+                span.className = 'text-xs text-slate-500 py-1';
+                span.textContent = name;
+                grid.appendChild(span);
+            });
+
+        for (let i = 0; i < month.getDay(); i++) {
+            grid.appendChild(document.createElement('span'));
+        }
+
+        const y = month.getFullYear();
+        const m = month.getMonth();
+        const total = new Date(y, m + 1, 0).getDate();
+
+        for (let d = 1; d <= total; d++) {
+            const iso = `${y}-${String(m + 1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = toBanglaNumber(String(d));
+            btn.className = 'rounded py-2 text-sm ' +
+                (selected.has(iso)
+                    ? 'bg-indigo-600 text-white'
+                    : 'bg-slate-100 text-slate-800');
+
+            btn.onclick = () => {
+                if (selected.has(iso)) selected.delete(iso);
+                else selected.add(iso);
+                draw();
+            };
+            grid.appendChild(btn);
+        }
+
+        el('er-dp-count').textContent =
+            `নির্বাচিত দিন: ${toBanglaNumber(String(selected.size))}টি`;
+    }
+
+    el('er-dp-prev').onclick = () => {
+        month.setMonth(month.getMonth() - 1);
+        draw();
+    };
+    el('er-dp-next').onclick = () => {
+        month.setMonth(month.getMonth() + 1);
+        draw();
+    };
+    el('er-dp-close').onclick = () => modal.remove();
+    el('er-dp-clear').onclick = () => {
+        selected.clear();
+        draw();
+    };
+
+    el('er-dp-apply').onclick = () => {
+        const dates = [...selected].sort();
+        if (!dates.length) {
+            showToast('অন্তত একটি দিন নির্বাচন করুন', 'warn');
+            return;
+        }
+
+        if (erState.days.length &&
+            !confirm('নির্বাচিত তারিখ অনুযায়ী রুটিনের কলাম পরিবর্তন করবেন?')) {
+            return;
+        }
+
+        erSelectedDates = dates;
+        erState.startDate = dates[0];
+        erState.endDate = dates[dates.length - 1];
+
+        document.getElementById('er-start-date').value = erState.startDate;
+        document.getElementById('er-end-date').value = erState.endDate;
+
+        document.getElementById('er-selected-dates').textContent =
+            dates.map(d => toBanglaNumber(d)).join(', ');
+
+        modal.remove();
+        generateExamRoutine();
+    };
+
+    draw();
+};
 // ═══════════════════ তারিখ auto-generate ═══════════════════
 function generateDaysFromRange(startDate, endDate) {
     if (!startDate || !endDate) return [];
@@ -28491,7 +28706,11 @@ window.generateExamRoutine = function() {
     if (!erState.endDate) { showToast('⚠️ শেষ তারিখ দিন', 'warn'); return; }
     
     // ★ দিন generate
-    const days = generateDaysFromRange(erState.startDate, erState.endDate);
+    const days = erSelectedDates?.length
+        ? erSelectedDates.flatMap(date =>
+            generateDaysFromRange(date, date)
+        )
+        : generateDaysFromRange(erState.startDate, erState.endDate);
     if (days.length === 0) {
         showToast('⚠️ তারিখ রেঞ্জ সঠিক নয় (সর্বোচ্চ ৩০ দিন)', 'warn');
         return;
@@ -28551,6 +28770,12 @@ function renderExamRoutineTable() {
     // ★ টেবিল হেডার — তারিখ সারি
     const headerDateCells = erState.days.map(d => {
         return `<th class="${fontClass}" dir="${dir}" style="min-width:100px;padding:5px 4px;border:1px solid #cbd5e1;background:#ecfdf5;font-size:11px;">
+            <button type="button"
+                onclick="deleteErDateColumn('${d.date}')"
+                title="এই তারিখের কলাম মুছুন"
+                style="color:#dc2626; padding:3px 7px; cursor:pointer;">
+                <i class="fa-solid fa-trash-can"></i>
+            </button>
             ${isAr ? d.dayNameAr : d.dayNameBn}
             <div style="font-weight:normal;font-size:9.5px;color:#475569;margin-top:2px;">
                 ${d.displayDate}
@@ -28682,6 +28907,92 @@ function renderExamRoutineTable() {
     `;
 }
 
+function renderExamRoutineTableKeepScroll() {
+    const container = document.getElementById('er-routine-container');
+
+    if (!container) {
+        renderExamRoutineTable();
+        return;
+    }
+
+    // রুটিনের ভেতরের স্ক্রল পজিশন
+    const inner = container.querySelector('.overflow-x-auto');
+    const innerLeft = inner ? inner.scrollLeft : 0;
+    const innerTop = inner ? inner.scrollTop : 0;
+
+    // বাইরের স্ক্রল পজিশন
+    const positions = [];
+
+    for (let el = container; el; el = el.parentElement) {
+        positions.push({
+            el,
+            left: el.scrollLeft,
+            top: el.scrollTop
+        });
+    }
+
+    const x = window.scrollX;
+    const y = window.scrollY;
+
+    renderExamRoutineTable();
+
+    function restoreScroll() {
+        const newInner = container.querySelector('.overflow-x-auto');
+
+        if (newInner) {
+            newInner.scrollTo({
+                left: innerLeft,
+                top: innerTop,
+                behavior: 'instant'
+            });
+        }
+
+        positions.forEach(({ el, left, top }) => {
+            el.scrollTo({
+                left,
+                top,
+                behavior: 'instant'
+            });
+        });
+
+        window.scrollTo({
+            left: x,
+            top: y,
+            behavior: 'instant'
+        });
+    }
+
+    restoreScroll();
+
+    requestAnimationFrame(() => {
+        restoreScroll();
+        requestAnimationFrame(restoreScroll);
+    });
+}
+
+window.deleteErDateColumn = function(date) {
+    if (!confirm('এই তারিখের কলাম ও এর পরীক্ষার তথ্য মুছে ফেলবেন?')) {
+        return;
+    }
+
+    erState.days = erState.days.filter(d => d.date !== date);
+
+    erState.classes.forEach(cls => {
+        if (cls.cells) delete cls.cells[date];
+    });
+
+    erSelectedDates = erState.days.map(d => d.date);
+
+    const label = document.getElementById('er-selected-dates');
+    if (label) {
+        label.textContent = erSelectedDates
+            .map(d => toBanglaNumber(d)).join(', ');
+    }
+
+    renderExamRoutineTable();
+    showToast('কলাম মুছে ফেলা হয়েছে', 'success');
+};
+
 // ★ HTML escape
 function escapeErHtml(str) {
     if (!str) return '';
@@ -28733,14 +29044,41 @@ window.openExamRoutineCellEditor = function(clsIdx, dayIdx) {
     const modal = document.createElement('div');
     modal.id = 'er-cell-editor-modal';
     modal.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(15,23,42,0.85);backdrop-filter:blur(4px);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
-    
+
+    // ★ এই জামাতের রুটিনে আগে এন্ট্রি হওয়া কিতাব সংগ্রহ
+    const enteredBooks = new Set();
+
+    Object.entries(cls.cells || {}).forEach(([savedDate, cellData]) => {
+        let savedBooks = [];
+
+        if (Array.isArray(cellData)) {
+            savedBooks = cellData;
+        } else if (cellData) {
+            savedBooks = [
+                ...(cellData.morning || []),
+                ...(cellData.afternoon || [])
+            ];
+        }
+
+        savedBooks.forEach(book => enteredBooks.add(book));
+    });
+
     const checkboxesHTML = booksList.map((book) => {
         const isMorning = morningBooks.includes(book);
         const isAfternoon = afternoonBooks.includes(book);
         const safeBook = book.replace(/"/g, '&quot;');
+        const isAlreadyEntered = enteredBooks.has(book);
         return `
             <div class="flex items-center gap-2 p-2 border border-slate-200 rounded-lg mb-1.5 bg-white">
-                <span class="text-sm font-arabic flex-1" dir="rtl">${book}</span>
+                <div class="flex-1 min-w-0">
+                    <span class="text-sm font-arabic block" dir="rtl">${book}</span>
+                    ${enteredBooks.has(book) ? `
+                        <span class="inline-block mt-1 px-2 py-0.5 rounded-full
+                                    bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                            ✓ এন্ট্রি হয়েছে
+                        </span>
+                    ` : ''}
+                </div>
                 
                 <label class="er-session-chip flex items-center gap-1 cursor-pointer px-2 py-1 rounded border-2 transition ${isMorning ? 'bg-amber-100 border-amber-500' : 'bg-slate-50 border-slate-200'}">
                     <input type="checkbox" 
@@ -29197,47 +29535,7 @@ window.saveErCellBooks = function(clsIdx, dateStr) {
     // ★★★ সকাল ও বিকালের কিতাব আলাদাভাবে সংগ্রহ ★★★
     const morningBooks = Array.from(document.querySelectorAll('.er-book-morning:checked')).map(cb => cb.value);
     const afternoonBooks = Array.from(document.querySelectorAll('.er-book-afternoon:checked')).map(cb => cb.value);
-    
-    // ★ Conflict চেক (শুধু অন্য শ্রেণিতে একই কিতাব আছে কিনা)
-    const conflicts = [];
-    const allSelected = [...new Set([...morningBooks, ...afternoonBooks])];
-    
-    allSelected.forEach(book => {
-        erState.classes.forEach((otherCls, otherIdx) => {
-            if (otherIdx === clsIdx) return;
-            
-            const otherCellData = (otherCls.cells && otherCls.cells[dateStr]) || null;
-            let otherBooks = [];
-            if (Array.isArray(otherCellData)) {
-                otherBooks = otherCellData;
-            } else if (otherCellData) {
-                otherBooks = [...(otherCellData.morning || []), ...(otherCellData.afternoon || [])];
-            }
-            
-            if (otherBooks.includes(book)) {
-                conflicts.push({
-                    book: book,
-                    otherClass: otherCls.nameAr || otherCls.nameBn
-                });
-            }
-        });
-    });
-    
-    if (conflicts.length > 0) {
-        const conflictMsg = conflicts.map(c => 
-            `• "${c.book}" — ইতিমধ্যে "${c.otherClass}" শ্রেণিতে আছে`
-        ).join('\n');
-        
-        const proceed = confirm(
-            `⚠️ সতর্কতা: একই দিনে একই কিতাব অন্য শ্রেণিতে আছে!\n\n${conflictMsg}\n\nতবুও কি সংরক্ষণ করবেন?`
-        );
-        
-        if (!proceed) {
-            showToast('❌ সংরক্ষণ বাতিল', 'info');
-            return;
-        }
-    }
-    
+       
     if (!cls.cells) cls.cells = {};
     
     // ★ কিছুই সিলেক্ট না থাকলে ডিলিট
@@ -29252,8 +29550,8 @@ window.saveErCellBooks = function(clsIdx, dateStr) {
     }
     
     closeErCellEditor();
-    renderExamRoutineTable();
-    
+    renderExamRoutineTableKeepScroll();
+
     const parts = [];
     if (morningBooks.length > 0) parts.push(`সকাল ${morningBooks.length}টি`);
     if (afternoonBooks.length > 0) parts.push(`বিকাল ${afternoonBooks.length}টি`);
@@ -29322,8 +29620,15 @@ function buildExamRoutineHTML(isWordFriendly) {
         let cellsHTML = '';
         
         erState.days.forEach(d => {
-            const cellBooks = (cls.cells && cls.cells[d.date]) || [];
-            
+            const cell = cls.cells?.[d.date];
+
+            const cellBooks = Array.isArray(cell)
+                ? cell
+                : [
+                    ...(cell?.morning || []),
+                    ...(cell?.afternoon || [])
+                ];
+                        
             let cellContent = '';
             if (cellBooks.length > 0) {
                 cellContent = cellBooks.map((book, bi) => {
@@ -30116,14 +30421,22 @@ window.generateTeacherExamRoutine = async function() {
             
             // ★ প্রতিটি দিনে এই কিতাব আছে কি?
             Object.keys(examClass.cells).forEach(date => {
-                const booksOnDate = examClass.cells[date] || [];
-                
+                const cell = examClass.cells[date];
+
+                const booksOnDate = Array.isArray(cell)
+                    ? cell
+                    : [
+                        ...(Array.isArray(cell?.morning) ? cell.morning : []),
+                        ...(Array.isArray(cell?.afternoon) ? cell.afternoon : [])
+                    ];
+
                 if (booksOnDate.includes(tr.bookName)) {
                     matchedExams.push({
                         date: date,
                         className: tr.className,
                         bookName: tr.bookName,
-                        dayInfo: (examRoutine.days || []).find(d => d.date === date) || null
+                        dayInfo: (examRoutine.days || [])
+                            .find(d => d.date === date) || null
                     });
                 }
             });
@@ -30730,8 +31043,18 @@ window.loadAllTeachersRoutine = async function() {
                 if (!examClass || !examClass.cells) return;
                 
                 Object.keys(examClass.cells).forEach(date => {
-                    const booksOnDate = examClass.cells[date] || [];
-                    if (booksOnDate.includes(tr.bookName)) examCount++;
+                const cell = examClass.cells[date];
+
+                const booksOnDate = Array.isArray(cell)
+                    ? cell
+                    : [
+                        ...(Array.isArray(cell?.morning) ? cell.morning : []),
+                        ...(Array.isArray(cell?.afternoon) ? cell.afternoon : [])
+                    ];
+
+                if (booksOnDate.includes(tr.bookName)) {
+                    examCount++;
+                }
                 });
             });
             
@@ -63838,7 +64161,38 @@ window.switchTpTab = async function(tab) {
                     groups[dept].forEach(t => {
                         const name = t.teacherName || 'নাম নেই';
                         const phone = t.phone || '';
-                        const tel = String(phone).replace(/[^\d+]/g, '');
+                        const phoneLinks = String(phone)
+                            .replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d))
+                            .split(/[,，;\n]+/)
+                            .map(p => p.trim())
+                            .filter(Boolean)
+                            .map(p => {
+                                const digits = p.replace(/\D/g, '');
+                                let wa = digits;
+
+                                if (wa.startsWith('00880')) wa = wa.slice(2);
+                                else if (wa.startsWith('01')) wa = '88' + wa;
+                                else if (/^1[3-9]\d{8}$/.test(wa)) wa = '880' + wa;
+
+                                const valid = /^8801[3-9]\d{8}$/.test(wa);
+
+                                return `
+                                    <div class="flex flex-wrap items-center gap-2 mt-1">
+                                        <a href="tel:${valid ? '+' + wa : digits}"
+                                        class="text-xs sm:text-sm text-blue-700 underline">
+                                            <i class="fa-solid fa-phone"></i> ${escapeHtml(p)}
+                                        </a>
+                                        ${valid ? `
+                                            <a href="https://wa.me/${wa}"
+                                            target="_blank" rel="noopener noreferrer"
+                                            class="inline-flex items-center gap-1 rounded-lg
+                                                    bg-green-600 text-white px-2 py-1 text-xs">
+                                                <i class="fa-brands fa-whatsapp"></i> WhatsApp
+                                            </a>
+                                        ` : ''}
+                                    </div>
+                                `;
+                            }).join('');
                         const photo = t.photo || '';
                         const card = t.cardNumber || '-';
                         const service = t.appointmentDate
@@ -63868,14 +64222,7 @@ window.switchTpTab = async function(tab) {
                                             কার্ড: ${escapeHtml(card)}
                                         </p>
 
-                                        ${tel
-                                            ? `<a href="tel:${escapeHtml(tel)}"
-                                                class="text-xs sm:text-sm text-blue-700 underline mt-1 inline-block max-w-full break-all">
-                                                <i class="fa-solid fa-phone"></i>
-                                                ${escapeHtml(phone)}
-                                            </a>`
-                                            : `<p class="text-xs text-slate-400 mt-1">ফোন নেই</p>`
-                                        }
+                                        ${phoneLinks || `<p class="text-xs text-slate-400 mt-1">ফোন নেই</p>`}
                                     </div>
                                 </div>
 
@@ -84761,7 +85108,19 @@ window.sendDuesReminderToTeachers = async function() {
                 });
             });
         });
-        
+        console.log('নির্বাচিত বিভাগ:', state.paymentDept);
+        console.log('নির্বাচিত জামাত:', state.paymentClass);
+        console.log('ছাত্র সংখ্যা:', students.length);
+        console.log('বার্তা প্রাপকের তালিকা:', Object.keys(teacherMessages));
+
+        console.table(
+            [...new Set(students.map(s => `${s.dept}::${s.className}`))]
+                .map(key => ({
+                    জামাত: key,
+                    শিক্ষক: JSON.stringify(assignments[key] || []),
+                    keyপাওয়াগেছে: Object.hasOwn(assignments, key)
+                }))
+        );
         // প্রতিটি শিক্ষকের জন্য adminMessages-এ বার্তা পাঠাই
         const { addDoc, collection, serverTimestamp } = window.fbFuncs;
         let sentCount = 0;
@@ -91267,7 +91626,7 @@ window.openTpBookMarksEntry = async function(bookName, className, dept) {
             </div>
 
             <div class="overflow-x-auto border border-slate-200 rounded-lg">
-                <table class="w-full border-collapse text-xs" style="min-width:500px;">
+                <table class="tp-book-marks-table w-full border-collapse text-xs">
                     <thead class="bg-blue-600 text-white">
                         <tr>
                             <th class="p-2 text-[10px] text-center w-10">#</th>
@@ -92801,6 +93160,91 @@ window.deleteTeacherReport = async function(id, view) {
 /* =========================================================
    TEACHER PORTAL REPORT
 ========================================================= */
+window.renderTeacherPortalMyReports = async function(root) {
+    root.innerHTML = `
+        <div class="p-6 text-center text-slate-500">
+            রিপোর্ট ও বার্তা লোড হচ্ছে...
+        </div>
+    `;
+
+    try {
+        const teacherName = await window.getTeacherReportIdentity();
+
+        if (!teacherName) {
+            throw new Error('শিক্ষকের পরিচয় পাওয়া যায়নি।');
+        }
+
+        const { collection, getDocs, query, where } = window.fbFuncs;
+
+        const q = query(
+            collection(window.fbDB, 'adminMessages'),
+            where('_type', '==', 'student_dues_reminder_teacher')
+        );
+
+        const snap = await getDocs(q);
+        const messages = [];
+
+        snap.forEach(d => {
+            const data = d.data();
+
+            if (
+                Array.isArray(data.recipients) &&
+                data.recipients.some(r =>
+                    r.teacherName === teacherName
+                )
+            ) {
+                messages.push(data);
+            }
+        });
+
+        messages.sort((a, b) =>
+            (b.createdAt?.seconds || 0) -
+            (a.createdAt?.seconds || 0)
+        );
+
+        root.innerHTML = `
+            <div class="space-y-3">
+                <h3 class="font-bold text-slate-800">
+                    প্রতিষ্ঠানের বার্তা
+                </h3>
+                <div id="tp-dues-messages" class="space-y-3"></div>
+            </div>
+        `;
+
+        const list = root.querySelector('#tp-dues-messages');
+
+        if (!messages.length) {
+            list.innerHTML = `
+                <div class="bg-white border rounded-xl p-6
+                            text-center text-slate-500">
+                    কোনো বার্তা নেই।
+                </div>
+            `;
+            return;
+        }
+
+        messages.forEach(m => {
+            const card = document.createElement('div');
+            card.className = 'bg-white border rounded-xl p-4';
+
+            const heading = document.createElement('h4');
+            heading.className = 'font-bold text-amber-700';
+            heading.textContent = 'ছাত্রদের বাকি তথ্য';
+
+            const body = document.createElement('p');
+            body.className =
+                'text-sm text-slate-700 whitespace-pre-wrap mt-3';
+            body.textContent = m.message || '';
+
+            card.append(heading, body);
+            list.appendChild(card);
+        });
+
+    } catch (err) {
+        console.error('Teacher my reports:', err);
+        root.textContent = 'বার্তা লোড করা যায়নি: ' + err.message;
+    }
+};
 
 window.switchTeacherPortalReportView = async function(view) {
     const root = document.getElementById('tp-report-content');
@@ -92820,11 +93264,87 @@ window.switchTeacherPortalReportView = async function(view) {
     } else if (view === 'mine') {
 
         await window.renderTeacherPortalMyReports(root);
+        await showTeacherDuesMessages(root);
     } else {
 
         await renderTeacherPortalReceived(root);
     }
 };
+
+async function showTeacherDuesMessages(root) {
+    try {
+        const teacherName =
+            await window.getTeacherReportIdentity();
+
+        if (!teacherName) return;
+
+        const { collection, getDocs } = window.fbFuncs;
+
+        const snap = await getDocs(
+            collection(window.fbDB, 'adminMessages')
+        );
+
+        const messages = [];
+
+        snap.forEach(doc => {
+            const data = doc.data();
+
+            if (data._type !==
+                'student_dues_reminder_teacher') return;
+
+            if (!Array.isArray(data.recipients)) return;
+
+            const matched = data.recipients.some(r =>
+                String(r.teacherName || '').trim() ===
+                String(teacherName).trim()
+            );
+
+            if (matched) messages.push(data);
+        });
+
+        if (!messages.length) return;
+
+        messages.sort((a, b) =>
+            (b.createdAt?.seconds || 0) -
+            (a.createdAt?.seconds || 0)
+        );
+
+        const section = document.createElement('div');
+        section.className =
+            'bg-amber-50 border border-amber-300 rounded-xl p-4 mb-4';
+
+        const heading = document.createElement('h3');
+        heading.className =
+            'font-bold text-amber-900 mb-3';
+        heading.textContent = 'প্রতিষ্ঠানের বার্তা — বাকি তথ্য';
+        section.appendChild(heading);
+
+        messages.forEach(m => {
+            const item = document.createElement('div');
+            item.className =
+                'bg-white rounded-lg p-3 mb-2 text-sm';
+
+            const body = document.createElement('p');
+            body.style.whiteSpace = 'pre-wrap';
+            body.textContent = m.message || '';
+
+            const date = document.createElement('p');
+            date.className = 'text-xs text-slate-500 mt-2';
+            date.textContent = m.createdAt?.seconds
+                ? new Date(m.createdAt.seconds * 1000)
+                    .toLocaleDateString('bn-BD')
+                : '';
+
+            item.append(body, date);
+            section.appendChild(item);
+        });
+
+        root.prepend(section);
+
+    } catch (err) {
+        console.error('Teacher dues messages:', err);
+    }
+}
 
 // =========================================================
 // শিক্ষকের পরিচয় নিশ্চিতভাবে বের করার সাধারণ ফাংশন
@@ -93376,19 +93896,14 @@ window.renderTeacherStudentReports = async function(root) {
         const seenReports = new Set();
 
         const reportSnaps = await Promise.all(
-            myClasses.map(([classKey]) => {
-                const parts = classKey.split('::');
-                const dept = parts.shift();
-                const className = parts.join('::');
-
-                return getDocs(
+            teacherNames.map(name =>
+                getDocs(
                     query(
                         collection(window.fbDB, 'guardianReports'),
-                        where('dept', '==', dept),
-                        where('className', '==', className)
+                        where('recipientTeacherNames', 'array-contains', name)
                     )
-                );
-            })
+                )
+            )
         );
 
         reportSnaps.forEach(snap => {
@@ -98554,13 +99069,44 @@ window.renderAllTeachersDirectory = async function(container) {
 
             const name = t.name || 'নাম নেই';
             const card = t.card || '-';
-            const phone = t.mobile || '';
+            const phone = t.mobile || t.phone || '';
             const photo = t.photo || '';
-
             const joinDate = t.joinDate || '';
 
-            // ফোন নম্বর ক্লিকযোগ্য করা
-            const tel = String(phone).replace(/[^\d+]/g, '');
+            const normalizedPhone = String(phone)
+                .replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d));
+
+            // কমা, স্পেস বা নতুন লাইন থাকলেও আলাদা নম্বর বের করবে
+            const phoneList = normalizedPhone.match(
+                /(?:\+?880|00880|0)1[3-9]\d{8}/g
+            ) || [];
+
+            const phoneLinks = [...new Set(phoneList)].map(p => {
+                let wa = p.replace(/\D/g, '');
+
+                if (wa.startsWith('00880')) wa = wa.slice(2);
+                else if (wa.startsWith('01')) wa = '88' + wa;
+
+                const tel = '+' + wa;
+
+                return `
+                    <div class="flex flex-wrap items-center gap-2 mt-2">
+                        <a href="tel:${tel}"
+                        class="text-blue-700 text-xs font-bold underline">
+                            <i class="fa-solid fa-phone"></i> ${p}
+                        </a>
+
+                        <a href="https://wa.me/${wa}"
+                        target="_blank" rel="noopener noreferrer"
+                        class="inline-flex items-center gap-1
+                                rounded-lg bg-green-600 text-white
+                                px-2 py-1.5 text-xs">
+                            <i class="fa-brands fa-whatsapp"></i>
+                            WhatsApp
+                        </a>
+                    </div>
+                `;
+            }).join('');
 
             // চলমান খেদমত
             let service = 'তথ্য নেই';
@@ -98634,20 +99180,8 @@ window.renderAllTeachersDirectory = async function(container) {
                                 <strong>${escapeHtml(card)}</strong>
                             </p>
 
-                            ${tel ? `
-                                <a href="tel:${escapeHtml(tel)}"
-                                   class="inline-flex items-center gap-1
-                                          text-blue-700 font-bold
-                                          text-xs mt-2 underline">
-
-                                    <i class="fa-solid fa-phone"></i>
-                                    ${escapeHtml(phone)}
-
-                                </a>
-                            ` : `
-                                <p class="text-xs text-slate-400 mt-2">
-                                    ফোন নম্বর নেই
-                                </p>
+                            ${phoneLinks || `
+                                <p class="text-xs text-slate-400 mt-2">ফোন নম্বর নেই</p>
                             `}
 
                         </div>
