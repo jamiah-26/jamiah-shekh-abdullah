@@ -62929,9 +62929,7 @@ window._teacherEntryOpenKey = null;
 
 window.loadTeacherEntryNotifications = async function () {
     const teacherName = String(
-        currentUserData?.teacherName ||
-        currentUserData?.name ||
-        ''
+        await window.getTeacherReportIdentity() || ''
     ).trim();
 
     const teacherUid = currentUser?.uid;
@@ -62986,12 +62984,30 @@ window.loadTeacherEntryNotifications = async function () {
         notices,
         teacherReports,
         guardianReports,
-        complaints
+        complaints,
+        leaveApplications
     ] = await Promise.all([
         loadRows('notices'),
-        loadRows('teacherReports'),
+        (async () => {
+            const { collection, getDocs, query, where } = window.fbFuncs;
+
+            const q = query(
+                collection(window.fbDB, 'teacherReports'),
+                where('direction', '==', 'toTeacher'),
+                where('recipientName', '==', teacherName)
+            );
+
+            const snap = await getDocs(q);
+
+            return snap.docs.map(d => ({
+                id: d.id,
+                ...d.data()
+            }));
+        })(),
         loadRows('guardianReports'),
-        loadRows('complaints')
+        loadRows('complaints'),
+        loadRows('leaveApplications')
+
     ]);
 
     const items = [];
@@ -63106,7 +63122,69 @@ window.loadTeacherEntryNotifications = async function () {
             );
         }
     });
+    // অভিভাবকের পরামর্শ ও অভিযোগ
+    guardianReports.forEach(r => {
+        const recipients = Array.isArray(r.recipientTeacherNames)
+            ? r.recipientTeacherNames
+            : [];
 
+        if (!recipients.some(name =>
+            String(name).trim() === teacherName
+        )) return;
+
+        const date = r.createdAt?.seconds
+            ? new Date(r.createdAt.seconds * 1000).toLocaleString('bn-BD')
+            : r.date || '';
+
+        addItem(
+            'guardianReport',
+            r.id,
+            r.title || 'অভিভাবকের রিপোর্ট',
+            r.message || '',
+            date,
+            `শিক্ষার্থী: ${r.studentName || '---'} | শ্রেণি: ${r.className || '---'}`
+        );
+    });
+
+    // complaints কালেকশনে থাকা পরামর্শ ও অভিযোগ
+    complaints.forEach(c => {
+        if (!c.dept || !c.className) return;
+
+        const teachers = typeof getAssignedTeachersForClass === 'function'
+            ? getAssignedTeachersForClass(c.dept, c.className) || []
+            : [];
+
+        if (!teachers.some(name =>
+            String(name).trim() === teacherName
+        )) return;
+
+        addItem(
+            'complaint',
+            c.id,
+            c.type === 'suggestion' ? 'নতুন পরামর্শ' : 'নতুন অভিযোগ',
+            c.message || '',
+            c.createdAt?.seconds
+                ? new Date(c.createdAt.seconds * 1000).toLocaleString('bn-BD')
+                : '',
+            `শিক্ষার্থী: ${c.studentName || '---'} | শ্রেণি: ${c.className}`
+        );
+    });
+
+    // গার্ডিয়ান পোর্টাল থেকে ছুটির আবেদন
+    leaveApplications.forEach(a => {
+        if (String(a.classTeacher || '').trim() !== teacherName) return;
+
+        addItem(
+            'leaveApplication',
+            a.id,
+            'নতুন ছুটির আবেদন',
+            a.reason || a.message || 'ছুটির আবেদন জমা হয়েছে।',
+            a.createdAt?.seconds
+                ? new Date(a.createdAt.seconds * 1000).toLocaleString('bn-BD')
+                : '',
+            `শিক্ষার্থী: ${a.studentName || '---'} | শ্রেণি: ${a.className || '---'}`
+        );
+    });
     // নতুন বার্তা আগে
     items.sort((a, b) => {
         const getTime = item => {
@@ -63499,7 +63577,7 @@ window.showTeacherPortal = function() {
             <div id="tp-dashboard-area" class="max-w-4xl mx-auto px-4 mt-0">
 
                 <!-- ★★★ শিক্ষক পোর্টালের নতুন প্রোফাইল স্ট্যাটাসবার ★★★ -->
-                <div class="max-w-4xl mx-auto px-4 pt-4">
+                <div class="pt-4">
                     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 relative overflow-hidden mb-4">
 
                         <div class="absolute top-0 right-0 w-24 h-24 bg-emerald-50 rounded-bl-full z-0"></div>
@@ -63507,9 +63585,12 @@ window.showTeacherPortal = function() {
                         <div class="relative z-10 flex items-stretch">
 
                             <!-- বাম পাশে শিক্ষকের ছবি -->
-                            <div class="w-[100px] md:w-[145px] flex-shrink-0 p-2 md:p-3 flex items-center justify-center">
+                            <div class="w-[100px] md:w-[145px] flex-shrink-0
+                                        p-0 md:p-3 flex items-stretch md:items-center justify-center">
 
-                                <div class="w-[84px] h-[84px] md:w-[120px] md:h-[120px] rounded-xl overflow-hidden border-2 border-teal-100 bg-teal-50 shadow-sm relative">
+                                <div class="w-full h-auto min-h-[72px] md:w-[120px] md:h-[120px]
+                                            md:min-h-0 rounded-r-lg md:rounded-xl overflow-hidden
+                                            border-0 md:border-2 border-teal-100 bg-teal-50 shadow-sm relative">
 
                                     <!-- শিক্ষকের প্রোফাইল ছবি -->
                                     <img
@@ -63532,9 +63613,14 @@ window.showTeacherPortal = function() {
                                         type="button"
                                         onclick="document.getElementById('tp-profile-photo-input').click()"
                                         title="প্রোফাইল ছবি পরিবর্তন"
-                                        class="absolute bottom-1 right-1 z-20 text-white drop-shadow-md hover:text-teal-200 transition"
+                                        class="absolute bottom-0 right-0 z-20
+                                            w-4 h-4 p-0
+                                            flex items-center justify-center
+                                            text-white bg-teal-700/70
+                                            rounded-tl-md
+                                            hover:bg-teal-700 transition"
                                     >
-                                        <i class="fa-solid fa-pen text-sm"></i>
+                                        <i class="fa-solid fa-pen" style="font-size:8px; line-height:1;"></i>
                                     </button>
 
                                     <!-- ছবি আপলোড ইনপুট -->
@@ -63595,7 +63681,7 @@ window.showTeacherPortal = function() {
                                     <div class="flex items-center gap-1.5 overflow-hidden min-w-0 flex-1">
 
                                         <span class="bg-red-100 text-red-600 text-[8px] md:text-[10px] font-bold px-1.5 md:px-2 py-0.5 rounded-md whitespace-nowrap flex-shrink-0">
-                                            <i class="fa-solid fa-bullhorn"></i> জরুরি নোটিশ
+                                            <i class="fa-solid fa-bullhorn"></i> নোটিশ
                                         </span>
 
                                         <!-- নোটিশ ও কাউন্টডাউন একসঙ্গে চলবে -->
@@ -63803,6 +63889,7 @@ window.showTeacherPortal = function() {
             updateHomeStatusBar();
         }
     }, 800);
+    window.showTeacherEntryNotifications();
     window.startNoticeLiveListener('teacher');
     window.refreshFCMButtonState();
         
@@ -66814,9 +66901,18 @@ window.switchTpRoutineTab = async function(view) {
             examRoutines.forEach(exam => {
                 (exam.classes || []).forEach(cls => {
                     Object.keys(cls.cells || {}).forEach(date => {
-                        (cls.cells[date] || []).forEach(bookName => {
+                        const cell = cls.cells[date];
+
+                        const books = Array.isArray(cell)
+                            ? cell
+                            : [
+                                ...(Array.isArray(cell?.morning) ? cell.morning : []),
+                                ...(Array.isArray(cell?.afternoon) ? cell.afternoon : [])
+                            ];
+
+                        books.forEach(bookName => {
                             // শিক্ষকের ক্লাস রুটিন থেকে চেক করি এই কিতাব সে পড়ায় কি না
-                            const isMyBook = (routinesCache || []).some(r => 
+                            const isMyBook = (window.routinesCache || []).some(r =>
                                 r.teacherName === teacherName && 
                                 r.bookName === bookName && 
                                 (r.className === cls.nameAr || r.className === cls.nameBn)
@@ -66941,16 +67037,18 @@ window.loadTpDeptExamRoutine = async function(deptKey) {
         // তাই আমরা সরাসরি টেবিল বানানোর জন্য মূল সেকশনের erState ব্যবহার করি
         
         // erState ট্রিক (মূল সেকশনে এর উপর ভিত্তি করে টেবিল তৈরি হয়)
-        window.erState = window.erState || {};
-        window.erState.dept = examData.dept;
-        window.erState.examType = examData.examType;
-        window.erState.examTitle = examData.examTitle;
-        window.erState.hijriYear = examData.hijriYear;
-        window.erState.gregYear = examData.gregYear;
-        window.erState.startDate = examData.startDate;
-        window.erState.endDate = examData.endDate;
-        window.erState.days = examData.days || [];
-        window.erState.classes = examData.classes || [];
+        Object.assign(erState, {
+            dept: examData.dept || deptKey,
+            year: examData.academicYear || year,
+            examType: examData.examType || '',
+            examTitle: examData.examTitle || '',
+            hijriYear: examData.hijriYear || '',
+            gregYear: examData.gregYear || '',
+            startDate: examData.startDate || '',
+            endDate: examData.endDate || '',
+            days: examData.days || [],
+            classes: examData.classes || []
+        });
 
         if (typeof buildExamRoutineHTML === 'function') {
             const html = buildExamRoutineHTML(false); // false = স্ক্রিনের জন্য
