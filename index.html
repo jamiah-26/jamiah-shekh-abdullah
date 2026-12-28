@@ -95893,6 +95893,15 @@ window.saveInvigilationPlan = async function() {
     }
 
     const assignments = window.invigilationAssignments || {};
+    const assignedTeacherNames = [
+        ...new Set(
+            Object.values(assignments)
+                .flat()
+                .filter(name => typeof name === 'string')
+                .map(name => name.trim())
+                .filter(Boolean)
+        )
+    ];
 
     if (!Object.keys(assignments).length) {
         showToast('অন্তত একটি দিন ও হলে শিক্ষক নির্বাচন করুন।', 'warn');
@@ -95957,10 +95966,14 @@ window.loadMyInvigilationDuties = async function() {
     const area = document.getElementById('tp-invigilation-list');
     if (!area) return;
 
-    const teacherName =
-        currentUserData?.teacherName ||
-        currentUserData?.name ||
-        '';
+    const teacherNames = [
+        currentUserData?.teacherName,
+        currentUserData?.name
+    ]
+        .filter(name => typeof name === 'string' && name.trim())
+        .map(name => name.trim());
+
+    const teacherName = teacherNames[0] || '';
 
     if (!teacherName) {
         area.innerHTML = `
@@ -95972,14 +95985,23 @@ window.loadMyInvigilationDuties = async function() {
     }
 
     try {
-        const { collection, getDocs, doc, getDoc, query, where } = window.fbFuncs;
+        const {
+            collection,
+            getDocs,
+            doc,
+            getDoc,
+            query,
+            where
+        } = window.fbFuncs;
 
-        // সব সেভ করা নেগরানি পরিকল্পনা লোড
+        if (!teacherNames.length) {
+            throw new Error('শিক্ষকের নাম পাওয়া যায়নি।');
+        }
+
         const plansQuery = query(
             collection(window.fbDB, 'examInvigilationPlans'),
-            where('assignedTeacherNames', 'array-contains', teacherName)
+            where('assignedTeacherNames', 'array-contains-any', teacherNames)
         );
-
         const planSnap = await getDocs(plansQuery);
 
         const myDuties = [];
@@ -95992,7 +96014,9 @@ window.loadMyInvigilationDuties = async function() {
             const myEntries = Object.entries(assignments).filter(
                 ([key, names]) =>
                     Array.isArray(names) &&
-                    names.includes(teacherName)
+                    names.some(name => teacherNames.includes(
+                        String(name).trim()
+                    ))
             );
 
             if (!myEntries.length) continue;
@@ -96162,17 +96186,10 @@ window.saveInvigilationPlan = async function() {
         return;
     }
 
-    // গুরুত্বপূর্ণ: এখানে সরাসরি let invigilationAssignments ব্যবহার করা হয়েছে
-    const assignments = invigilationAssignments || {};
-    const assignedTeacherNames = [
-        ...new Set(
-            Object.values(assignments)
-                .flat()
-                .filter(name => typeof name === 'string' && name.trim())
-        )
-    ];
+    // দায়িত্বের তালিকা সংগ্রহ
+    const assignments = window.invigilationAssignments || invigilationAssignments || {};
 
-    // খালি দায়িত্ব বাদ দেওয়া
+    // খালি দায়িত্ব বাদ দেওয়া এবং নাম পরিষ্কার করা
     const cleanAssignments = {};
 
     Object.entries(assignments).forEach(([key, names]) => {
@@ -96189,6 +96206,13 @@ window.saveInvigilationPlan = async function() {
             }
         }
     });
+
+    // সব দায়িত্বপ্রাপ্ত শিক্ষকের নাম আলাদা অ্যারেতে রাখা
+    const assignedTeacherNames = [
+        ...new Set(
+            Object.values(cleanAssignments).flat()
+        )
+    ];
 
     const saveButton = document.querySelector(
         '#exam-view-invigilation button[onclick="saveInvigilationPlan()"]'
@@ -96213,6 +96237,7 @@ window.saveInvigilationPlan = async function() {
             dept: data.dept || data.routine.dept || '',
             examTitle: data.routine.examTitle || '',
             assignments: cleanAssignments,
+            assignedTeacherNames: assignedTeacherNames,
             updatedAt: serverTimestamp(),
             updatedBy: currentUser.uid,
             updatedByEmail: currentUser.email || ''
@@ -96226,6 +96251,7 @@ window.saveInvigilationPlan = async function() {
 
         // স্থানীয় ডাটাও হালনাগাদ রাখা
         invigilationAssignments = cleanAssignments;
+        window.invigilationAssignments = cleanAssignments;
 
         showToast('✅ নেগরানির দায়িত্ব সফলভাবে সেভ হয়েছে', 'success');
 
