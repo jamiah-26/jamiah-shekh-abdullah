@@ -333,7 +333,10 @@ body { font-family: 'Hind Siliguri', 'Amiri', sans-serif; background-color: #f8f
     table { border-collapse: collapse !important; width: 100% !important; }
     th, td { border: 1px solid #000 !important; padding: 3px 4px !important; font-size: 9.5pt !important; }
         /* ★ কালার প্রিন্ট নিশ্চিতকরণ */
-    * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color-adjust: exact !important; }
+    * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
 
     /* ★ প্রিন্ট ফুটার */
     .print-footer {
@@ -8323,7 +8326,57 @@ header button {
                             </div>
                         </div>
                     </div>
+                    <!-- পরীক্ষাভিত্তিক পূর্ণমান সেটিংস -->
+                    <div class="bg-amber-50 border border-amber-200 rounded-xl p-4">
+                        <h4 class="text-sm font-bold text-amber-900 mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-list-ol"></i>
+                            পরীক্ষাভিত্তিক পূর্ণমান নির্ধারণ
+                        </h4>
 
+                        <p class="text-xs text-slate-600 mb-3">
+                            প্রতিটি পরীক্ষার সর্বোচ্চ নম্বর নির্ধারণ করুন।
+                            এই পূর্ণমান অনুযায়ী পরবর্তী সময়ে গ্রেড হিসাব হবে।
+                        </p>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+
+                            <div>
+                                <label class="text-xs font-semibold block mb-1">১ম সাময়িক</label>
+                                <input type="number" id="setting-fullmarks-term1"
+                                    min="1" max="1000" value="100"
+                                    class="w-full rounded-lg border p-2 text-sm">
+                            </div>
+
+                            <div>
+                                <label class="text-xs font-semibold block mb-1">২য় সাময়িক</label>
+                                <input type="number" id="setting-fullmarks-term2"
+                                    min="1" max="1000" value="100"
+                                    class="w-full rounded-lg border p-2 text-sm">
+                            </div>
+
+                            <div>
+                                <label class="text-xs font-semibold block mb-1">মডেল টেস্ট</label>
+                                <input type="number" id="setting-fullmarks-model"
+                                    min="1" max="1000" value="50"
+                                    class="w-full rounded-lg border p-2 text-sm">
+                            </div>
+
+                            <div>
+                                <label class="text-xs font-semibold block mb-1">কুরবানী পরীক্ষা</label>
+                                <input type="number" id="setting-fullmarks-qurbani"
+                                    min="1" max="1000" value="100"
+                                    class="w-full rounded-lg border p-2 text-sm">
+                            </div>
+
+                            <div>
+                                <label class="text-xs font-semibold block mb-1">বার্ষিক পরীক্ষা</label>
+                                <input type="number" id="setting-fullmarks-annual"
+                                    min="1" max="1000" value="100"
+                                    class="w-full rounded-lg border p-2 text-sm">
+                            </div>
+
+                        </div>
+                    </div>
                     <!-- ৩. প্রিন্ট ও PDF সেটিংস -->
                     <div class="bg-purple-50 border border-purple-200 rounded-xl p-4">
                         <h4 class="text-sm font-bold text-purple-900 mb-3 flex items-center gap-2">
@@ -8337,23 +8390,6 @@ header button {
                                     <input type="checkbox" id="setting-hide-empty" class="w-4 h-4 rounded text-purple-600">
                                     <span class="text-sm font-semibold text-slate-700">যেসব বিষয়ে নম্বর এন্ট্রি নেই সেগুলো প্রিন্টে দেখাবে না</span>
                                 </label>
-                            </div>
-                        </div>
-                    </div>
-
-                                        <!-- ২. মার্কস ও গ্রেডিং সেটিংস -->
-                    <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4">
-                        <h4 class="text-sm font-bold text-emerald-900 mb-3 flex items-center gap-2">
-                            <i class="fa-solid fa-calculator"></i> মার্কস ও গ্রেডিং সেটিংস
-                        </h4>
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div>
-                                <label class="text-xs font-semibold text-slate-700 block mb-1">ডিফল্ট পাশ নম্বর</label>
-                                <input type="number" id="setting-default-pass" min="1" max="100" value="33" class="w-full rounded-lg border-slate-300 border p-2 text-sm font-bold focus:ring-2 focus:ring-emerald-500">
-                            </div>
-                            <div>
-                                <label class="text-xs font-semibold text-slate-700 block mb-1">শরীয়াহ: কুরআন পাশ নম্বর</label>
-                                <input type="number" id="setting-quran-pass" min="1" max="100" value="50" class="w-full rounded-lg border-slate-300 border p-2 text-sm font-bold focus:ring-2 focus:ring-emerald-500">
                             </div>
                         </div>
                     </div>
@@ -9951,13 +9987,13 @@ function getStudentMarksheetData(student) {
     if (enteredCount === 0 && rows.length > 0) {
         // ★★★ খালি ঘর null হিসেবে পাঠানো হলো ★★★
         const markArr = rows.map(r => (r.obtained !== null && r.obtained !== '') ? Number(r.obtained) : null);
-        finalCalc = calculateGradeAndDivision(dept, markArr, className, columnMeta); 
+        finalCalc = calculateGradeAndDivision(dept, markArr, className, columnMeta, window._marksContext?.examType || 'term2'); 
     } else if (enteredCount < requiredEntries) {
         finalCalc.grade = 'অসম্পূর্ণ';
     } else if (rows.length > 0) {
         // ★★★ খালি ঘর null হিসেবে পাঠানো হলো ★★★
         const markArr = rows.map(r => (r.obtained !== null && r.obtained !== '') ? Number(r.obtained) : null);
-        finalCalc = calculateGradeAndDivision(dept, markArr, className, columnMeta); 
+        finalCalc = calculateGradeAndDivision(dept, markArr, className, columnMeta, window._marksContext?.examType || 'term2'); 
     }
 
     // ★ মেধাস্থান (পুরো জামাতের মধ্যে)
@@ -34885,6 +34921,24 @@ window.exportTeacherListCSV = function() {
 // ═══════════════════════════════════════════════════════════════
 // ★★★ শিক্ষার্থী — ডাটা লোড ও স্টেট ★★★
 // ═══════════════════════════════════════════════════════════════
+// ★ সব শিক্ষার্থীর তালিকা আইডি অনুযায়ী সাজানো
+function sortStudentsById(students) {
+    return students.sort((a, b) => {
+        const idA = String(a.studentId || '').trim();
+        const idB = String(b.studentId || '').trim();
+
+        // যাদের আইডি নেই, তারা শেষে থাকবে
+        if (!idA && !idB) return 0;
+        if (!idA) return 1;
+        if (!idB) return -1;
+
+        // সংখ্যাভিত্তিক ক্রম: 2, 10, 100
+        return idA.localeCompare(idB, 'en', {
+            numeric: true,
+            sensitivity: 'base'
+        });
+    });
+}
 
 let studentsCache = [];   
 
@@ -35051,7 +35105,9 @@ async function loadStudentsFromFirestore() {
                     const parsed = JSON.parse(cached);
 
                     if (Array.isArray(parsed)) {
-                        studentsCache = parsed.map(normalizeStudentDept);
+                        studentsCache = sortStudentsById(
+                            parsed.map(normalizeStudentDept)
+                        );
                         studentsLoaded = true;
                         hasValidCache = true;
                         console.log('📦 Students loaded from cache');
@@ -35158,15 +35214,7 @@ async function loadStudentsFromFirestore() {
                         ...admittedStudents
                     ].map(normalizeStudentDept);
 
-                    freshStudents.sort((a, b) => {
-                        const d = (a.dept || '').localeCompare(b.dept || '');
-                        if (d !== 0) return d;
-
-                        const c = (a.className || '').localeCompare(b.className || '');
-                        if (c !== 0) return c;
-
-                        return (a.name || '').localeCompare(b.name || '');
-                    });
+                    sortStudentsById(freshStudents);
 
                     // ৪. সর্বশেষ ডাটা Cache-এ বসানো
                     studentsCache = freshStudents;
@@ -47547,12 +47595,33 @@ window.rejectUser = async function(idx) {
 // ★★★ রেজাল্ট সিস্টেম — ক্যালকুলেশন ইঞ্জিন (এখানে পেস্ট করুন) ★★★
 // ═══════════════════════════════════════════════════════════════
 
-function calculateGradeAndDivision(dept, marksArray, className = '', columnMeta = []) {
+function calculateGradeAndDivision(
+    dept,
+    marksArray,
+    className = '',
+    columnMeta = [],
+    examType = ''
+) {
     // ১. খালি বা ভুল ডাটা থাকলে সেটাকে null ধরে নেওয়া
     const marks = marksArray.map(m => (m === '' || m === null || m === undefined) ? null : Number(m));
     
     // ভ্যালিড নম্বরগুলো বের করা (null বাদে)
     const validMarks = marks.filter(m => m !== null && !isNaN(m));
+        // পরীক্ষার পূর্ণমান অনুযায়ী গ্রেডের জন্য শতকরা নম্বর তৈরি
+    examType = examType || window._marksContext?.examType || 'term2';
+    const fullMark = Number(_examFullMarks?.[examType] || 100);
+
+    const gradeMarks = marks.map(m =>
+        m === null ? null : (fullMark > 0 ? (m / fullMark) * 100 : 0)
+    );
+
+    const validGradeMarks = gradeMarks.filter(
+        m => m !== null && !isNaN(m)
+    );
+
+    const gradeAvgMarks = validGradeMarks.length > 0
+        ? validGradeMarks.reduce((a, b) => a + b, 0) / validGradeMarks.length
+        : 0;
     const totalMarks = validMarks.reduce((a, b) => a + b, 0);
     const avgMarks = validMarks.length > 0 ? totalMarks / validMarks.length : 0;
 
@@ -47589,14 +47658,14 @@ function calculateGradeAndDivision(dept, marksArray, className = '', columnMeta 
     // মিয়ারীতে ফেল করা আছে কি না
     let mandatoryFail = false;
     mandatoryIndexes.forEach(idx => {
-        if (marks[idx] !== null && marks[idx] < _defaultPass) {
+        if (gradeMarks[idx] !== null && gradeMarks[idx] < _defaultPass) {
             mandatoryFail = true;
         }
     });
 
     // ★★★ শরীয়াহ (৪র্থ ছাড়া) এবং কুরআন থাকলে ★★★
     if (dept === 'shariah' && className !== 'صف رابع (৪র্থ শ্রেণী)' && quranIndex !== -1) {
-        const quranMark = marks[quranIndex] !== null ? marks[quranIndex] : 0;
+        const quranMark = gradeMarks[quranIndex] !== null ? gradeMarks[quranIndex] : 0;
         
         // কুরআনের ৫০ নম্বরের লজিক (অপরিবর্তিত)
         if (quranMark < 50) return { grade: 'রাসিব', total: totalMarks, avg: avgMarks.toFixed(2) };
@@ -47604,32 +47673,44 @@ function calculateGradeAndDivision(dept, marksArray, className = '', columnMeta 
         // কুরআন বাদে বাকি বিষয়
         const otherMarks = marks.filter((m, i) => i !== quranIndex && m !== null);
         const totalOther = otherMarks.reduce((a, b) => a + b, 0);
-        const avgOther = otherMarks.length > 0 ? totalOther / otherMarks.length : 0;
+
+        // প্রদর্শনের জন্য প্রকৃত নম্বরের গড়
+        const avgOtherRaw = otherMarks.length > 0
+            ? totalOther / otherMarks.length
+            : 0;
+
+        const otherGradeMarks = gradeMarks.filter(
+            (m, i) => i !== quranIndex && m !== null
+        );
+
+        const avgOther = otherGradeMarks.length > 0
+            ? otherGradeMarks.reduce((a, b) => a + b, 0) / otherGradeMarks.length
+            : 0;
 
         if (otherMarks.length === 0) return { grade: 'অসম্পূর্ণ', total: 0, avg: '0.00' };
 
-        let hasAnyFail = otherMarks.some(m => m < _defaultPass);
+        let hasAnyFail = otherGradeMarks.some(m => m < _defaultPass);
         let isPass = (activePassRule === 'all_subjects') ? !hasAnyFail 
                    : (activePassRule === 'total_only') ? (avgOther >= _defaultPass) 
                    : (avgOther >= _defaultPass) && !mandatoryFail;
 
-        if (!isPass) return { grade: 'রাসিব', total: totalOther, avg: avgOther.toFixed(2) };
+        if (!isPass) return { grade: 'রাসিব', total: totalOther, avg: avgOtherRaw.toFixed(2) };
 
         let grade = 'রাসিব';
         if (avgOther >= 80) grade = 'মুমতায';
         else if (avgOther >= 65) grade = 'জায়্যিদ জিদ্দান';
         else if (avgOther >= 50) grade = 'জায়্যিদ';
         else if (avgOther >= 33) grade = 'মাকবুল';
-        return { grade, total: totalOther, avg: avgOther.toFixed(2) };
+        return { grade, total: totalOther, avg: avgOtherRaw.toFixed(2) };
     }
 
     // ★★★ বাকি সব বিভাগ ও শরীয়াহ ৪র্থ ★★★
     if (marks.some(m => m === null)) return { grade: 'অসম্পূর্ণ', total: totalMarks, avg: avgMarks.toFixed(2) };
     
-    let hasAnyFail = marks.some(m => m < _defaultPass);
-    let isPass = (activePassRule === 'all_subjects') ? !hasAnyFail 
-               : (activePassRule === 'total_only') ? (avgMarks >= _defaultPass) 
-               : (avgMarks >= _defaultPass) && !mandatoryFail;
+    let hasAnyFail = gradeMarks.some(m => m < _defaultPass);
+    let isPass = (activePassRule === 'all_subjects') ? !hasAnyFail
+        : (activePassRule === 'total_only') ? (gradeAvgMarks >= _defaultPass)
+        : (gradeAvgMarks >= _defaultPass) && !mandatoryFail;
 
     if (!isPass) {
         if (dept === 'non_res') return { grade: 'F', gpa: '0.00', total: totalMarks, avg: avgMarks.toFixed(2) };
@@ -47638,8 +47719,10 @@ function calculateGradeAndDivision(dept, marksArray, className = '', columnMeta 
 
     // ★★★ গ্রেড ক্যালকুলেশন (আগের মতোই) ★★★
     if (dept === 'non_res') {
-        let gpa = (avgMarks >= 80) ? 5.00 : (avgMarks >= 70) ? 4.00 : (avgMarks >= 60) ? 3.50 : (avgMarks >= 50) ? 3.00 : (avgMarks >= 40) ? 2.00 : (avgMarks >= 33) ? 1.00 : 0.00;
-        let grade = (avgMarks >= 80) ? 'A+' : (avgMarks >= 70) ? 'A' : (avgMarks >= 60) ? 'A-' : (avgMarks >= 50) ? 'B' : (avgMarks >= 40) ? 'C' : (avgMarks >= 33) ? 'D' : 'F';
+        let gpa = (gradeAvgMarks >= 80) ? 5.00 : (gradeAvgMarks >= 70) ? 4.00 : (gradeAvgMarks >= 60) ? 3.50 : (gradeAvgMarks >= 50) ? 3.00 : (gradeAvgMarks >= 40) ? 2.00 : (gradeAvgMarks >= 33) ? 1.00 : 0.00;
+
+        let grade = (gradeAvgMarks >= 80) ? 'A+' : (gradeAvgMarks >= 70) ? 'A' : (gradeAvgMarks >= 60) ? 'A-' : (gradeAvgMarks >= 50) ? 'B' : (gradeAvgMarks >= 40) ? 'C' : (gradeAvgMarks >= 33) ? 'D' : 'F';
+
         return { grade, gpa: gpa.toFixed(2), total: totalMarks, avg: avgMarks.toFixed(2) };
     }
     
@@ -47647,19 +47730,19 @@ function calculateGradeAndDivision(dept, marksArray, className = '', columnMeta 
     if (dept === 'hifz') {
         // যদি সেটিংসে কন্ডিশন বাদ দেওয়া থাকে, তবে সরাসরি গড় চেক করবে
         if (window._ignoreQuranConditionHifz) {
-            if (avgMarks >= 80) return { grade: 'মুমতায', total: totalMarks, avg: avgMarks.toFixed(2) };
-            if (avgMarks >= 65) return { grade: 'জায়্যিদ জিদ্দান', total: totalMarks, avg: avgMarks.toFixed(2) };
-            if (avgMarks >= 50) return { grade: 'জায়্যিদ', total: totalMarks, avg: avgMarks.toFixed(2) };
-            if (avgMarks >= 33) return { grade: 'মাকবুল', total: totalMarks, avg: avgMarks.toFixed(2) };
+            if (gradeAvgMarks >= 80) return { grade: 'মুমতায', total: totalMarks, avg: avgMarks.toFixed(2) };
+            if (gradeAvgMarks >= 65) return { grade: 'জায়্যিদ জিদ্দান', total: totalMarks, avg: avgMarks.toFixed(2) };
+            if (gradeAvgMarks >= 50) return { grade: 'জায়্যিদ', total: totalMarks, avg: avgMarks.toFixed(2) };
+            if (gradeAvgMarks >= 33) return { grade: 'মাকবুল', total: totalMarks, avg: avgMarks.toFixed(2) };
             return { grade: 'রাসিব', total: totalMarks, avg: avgMarks.toFixed(2) };
         } 
         // নাহলে আগের লজিক (কুরআন + গড় দুটোই চেক)
         else {
-            let quranMarks = quranIndex !== -1 ? marks[quranIndex] : (marks[0] || 0);
-            if (quranMarks >= 80 && avgMarks >= 80) return { grade: 'মুমতায', total: totalMarks, avg: avgMarks.toFixed(2) };
-            else if (quranMarks >= 65 && avgMarks >= 65) return { grade: 'জায়্যিদ জিদ্দান', total: totalMarks, avg: avgMarks.toFixed(2) };
-            else if (quranMarks >= 50 && avgMarks >= 50) return { grade: 'জায়্যিদ', total: totalMarks, avg: avgMarks.toFixed(2) };
-            else if (quranMarks >= 33 && avgMarks >= 33) return { grade: 'মাকবুল', total: totalMarks, avg: avgMarks.toFixed(2) };
+            let quranMarks = quranIndex !== -1 ? gradeMarks[quranIndex] : (gradeMarks[0] || 0);
+            if (quranMarks >= 80 && gradeAvgMarks >= 80) return { grade: 'মুমতায', total: totalMarks, avg: avgMarks.toFixed(2) };
+            else if (quranMarks >= 65 && gradeAvgMarks >= 65) return { grade: 'জায়্যিদ জিদ্দান', total: totalMarks, avg: avgMarks.toFixed(2) };
+            else if (quranMarks >= 50 && gradeAvgMarks >= 50) return { grade: 'জায়্যিদ', total: totalMarks, avg: avgMarks.toFixed(2) };
+            else if (quranMarks >= 33 && gradeAvgMarks >= 33) return { grade: 'মাকবুল', total: totalMarks, avg: avgMarks.toFixed(2) };
             return { grade: 'রাসিব', total: totalMarks, avg: avgMarks.toFixed(2) };
         }
     }
@@ -47668,15 +47751,15 @@ function calculateGradeAndDivision(dept, marksArray, className = '', columnMeta 
     if (dept === 'noorani' || dept === 'maktab') {
         // যদি সেটিংসে কন্ডিশন বাদ দেওয়া থাকে
         if (window._ignoreQuranConditionMaktab) {
-            if (avgMarks >= 80) return { grade: 'মুমতায', total: totalMarks, avg: avgMarks.toFixed(2) };
-            if (avgMarks >= 65) return { grade: 'জায়্যিদ জিদ্দান', total: totalMarks, avg: avgMarks.toFixed(2) };
-            if (avgMarks >= 50) return { grade: 'জায়্যিদ', total: totalMarks, avg: avgMarks.toFixed(2) };
-            if (avgMarks >= 33) return { grade: 'মাকবুল', total: totalMarks, avg: avgMarks.toFixed(2) };
+            if (gradeAvgMarks >= 80) return { grade: 'মুমতায', total: totalMarks, avg: avgMarks.toFixed(2) };
+            if (gradeAvgMarks >= 65) return { grade: 'জায়্যিদ জিদ্দান', total: totalMarks, avg: avgMarks.toFixed(2) };
+            if (gradeAvgMarks >= 50) return { grade: 'জায়্যিদ', total: totalMarks, avg: avgMarks.toFixed(2) };
+            if (gradeAvgMarks >= 33) return { grade: 'মাকবুল', total: totalMarks, avg: avgMarks.toFixed(2) };
             return { grade: 'রাসিব', total: totalMarks, avg: avgMarks.toFixed(2) };
         }
         // নাহলে আগের লজিক
         else {
-            const quranMarks = quranIndex !== -1 ? marks[quranIndex] : (marks[0] || 0);
+            const quranMarks = quranIndex !== -1 ? gradeMarks[quranIndex] : (gradeMarks[0] || 0);
             if (quranMarks >= 80) return { grade: 'মুমতায', total: totalMarks, avg: avgMarks.toFixed(2) };
             if (quranMarks >= 65) return { grade: 'জায়্যিদ জিদ্দান', total: totalMarks, avg: avgMarks.toFixed(2) };
             if (quranMarks >= 50) return { grade: 'জায়্যিদ', total: totalMarks, avg: avgMarks.toFixed(2) };
@@ -47690,10 +47773,10 @@ function calculateGradeAndDivision(dept, marksArray, className = '', columnMeta 
     const gj = parseInt(localStorage.getItem('madrasa_grade_scale') ? JSON.parse(localStorage.getItem('madrasa_grade_scale')).jayed : 50);
     const gq = parseInt(localStorage.getItem('madrasa_grade_scale') ? JSON.parse(localStorage.getItem('madrasa_grade_scale')).maqbul : 33);
 
-    if (avgMarks >= gm) return { grade: 'মুমতায', total: totalMarks, avg: avgMarks.toFixed(2) };
-    if (avgMarks >= gjj) return { grade: 'জায়্যিদ জিদ্দান', total: totalMarks, avg: avgMarks.toFixed(2) };
-    if (avgMarks >= gj) return { grade: 'জায়্যিদ', total: totalMarks, avg: avgMarks.toFixed(2) };
-    if (avgMarks >= gq) return { grade: 'মাকবুল', total: totalMarks, avg: avgMarks.toFixed(2) };
+    if (gradeAvgMarks >= gm) return { grade: 'মুমতায', total: totalMarks, avg: avgMarks.toFixed(2) };
+    if (gradeAvgMarks >= gjj) return { grade: 'জায়্যিদ জিদ্দান', total: totalMarks, avg: avgMarks.toFixed(2) };
+    if (gradeAvgMarks >= gj) return { grade: 'জায়্যিদ', total: totalMarks, avg: avgMarks.toFixed(2) };
+    if (gradeAvgMarks >= gq) return { grade: 'মাকবুল', total: totalMarks, avg: avgMarks.toFixed(2) };
     return { grade: 'রাসিব', total: totalMarks, avg: avgMarks.toFixed(2) };
 }
 
@@ -48193,6 +48276,14 @@ let _hideFailedInMerit = true;
 let _examPublishStatus = false; 
 let _marksEntryLocked = false;  
 let _termWeights = { term1: 30, term2: 30, annual: 40 };
+// প্রতিটি পরীক্ষার পূর্ণমান
+let _examFullMarks = {
+    term1: 100,
+    term2: 100,
+    model: 50,
+    qurbani: 100,
+    annual: 100
+};
 let _seatSorting = 'roll';
 // ★ নতুন ৩টি সেটিংস
 let _watermarkText = 'মাকাদীরে আসবাক'; // ওয়াটারমার্ক টেক্সট
@@ -48543,7 +48634,7 @@ async function renderResultDeptPage() {
                 });
 
                 // ★★★ columnMeta সহ কল করুন ★★★
-                calc = calculateGradeAndDivision(dept, marks, _currentResultTab, columnMeta);
+                calc = calculateGradeAndDivision(dept, marks, _currentResultTab, columnMeta, examType);
 
                 currentDeptData.push({
                     id: student.studentId || 'N/A', 
@@ -48630,8 +48721,13 @@ async function renderResultDeptPage() {
             if (student.grade === 'মুমতায' || student.grade === 'A+') gradeColor = 'text-emerald-700 font-bold';
             else if (student.grade === 'রাসিব' || student.grade === 'F') gradeColor = 'text-red-700 font-bold';
 
+            const passLimit = Number(_examFullMarks?.[examType] || 100)
+                * Number(_defaultPassMark || 33) / 100;
+
             let marksCellsHTML = student.marks.map(mark => {
-                const color = (mark < 33) ? 'text-red-600 font-bold' : 'text-slate-700';
+                const color = (mark > 0 && mark < passLimit)
+                    ? 'text-red-600 font-bold'
+                    : 'text-slate-700';
                 return `<td class="p-2 border text-center ${color}">${mark === 0 && mark !== '0' ? '—' : mark}</td>`;
             }).join('');
 
@@ -48771,6 +48867,9 @@ window.onMarksEntryDeptChange = function() {
 };
 
 window.renderMarksEntryTable = async function() {
+    if (currentUserData?.role === 'teacher') {
+        await window.loadTeacherMarkEntryPermission();
+    }
     const dept = document.getElementById('marks-entry-dept').value;
     const currentClass = document.getElementById('marks-entry-class').value;
     const table = document.getElementById('spreadsheet-table');
@@ -49094,15 +49193,21 @@ window.renderMarksEntryTable = async function() {
                 }
 
                 // ★★★ লকিং সিস্টেম ★★★
-                const marksKey = (typeof buildMarksKey === 'function') ? buildMarksKey(academicYear, examType) : `${academicYear}::${examType}`;
-                const cellMeta = (typeof getStudentMarkMeta === 'function') ? getStudentMarkMeta(student, marksKey, col.key) : null;
-                
-                // শিক্ষক-সেভ করা নম্বর শিক্ষক প্যানেলে লক থাকবে; অ্যাডমিন সবসময় সম্পাদনা করতে পারবেন।
-                const isTeacherEntry = currentUserData?.role !== 'admin' && !!(cellMeta && cellMeta.by === 'teacher');
-                const lockClass = isTeacherEntry ? 'bg-yellow-100 cursor-not-allowed' : 'bg-transparent';
-                const lockAttr = isTeacherEntry ? `readonly title='শিক্ষকের এন্ট্রি — পরিবর্তন করা যাবে না'` : `onkeydown="handleSpreadsheetKeydown(event)"`;
-                
-                const indicatorHTML = isTeacherEntry ? `<span class="absolute top-0 right-0 text-[8px] bg-yellow-400 text-yellow-900 px-1 rounded-bl font-bold"><i class="fa-solid fa-lock"></i></span>` : '';
+                const isTeacherEntry =
+                    currentUserData?.role === 'teacher' &&
+                    window._teacherMarkEntryAllowed !== true;
+
+                const lockClass = isTeacherEntry
+                    ? 'bg-yellow-100 cursor-not-allowed'
+                    : 'bg-transparent';
+
+                const lockAttr = isTeacherEntry
+                    ? `readonly title='এডমিন শিক্ষকদের মার্কস এন্ট্রি বন্ধ রেখেছেন'`
+                    : `onkeydown="handleSpreadsheetKeydown(event)"`;
+
+                const indicatorHTML = isTeacherEntry
+                    ? `<span class="absolute top-0 right-0 text-[8px] bg-yellow-400 text-yellow-900 px-1 rounded-bl font-bold"><i class="fa-solid fa-lock"></i></span>`
+                    : '';
 
                 cellsHTML += `<td class="p-0 border text-center relative group">
                     <input type="text" inputmode="numeric" 
@@ -49436,8 +49541,11 @@ document.addEventListener('input', function(e) {
         const val = e.target.value.trim();
         const numVal = val === '' ? 0 : Number(val);
         
-        // ১০০-এর বেশি হলে লাল রঙ
-        if (numVal > 100) {
+        // পরীক্ষার পূর্ণমান অনুযায়ী লাল রঙ
+        const examType = window._marksContext?.examType || 'term2';
+        const maxMark = Number(_examFullMarks?.[examType] || 100);
+
+        if (numVal > maxMark) {
             e.target.classList.add('bg-red-100', 'text-red-600', 'font-bold');
             e.target.classList.remove('bg-transparent');
         } else {
@@ -49653,12 +49761,17 @@ window.saveNewMarksColumn = async function(className) {
 };
 
 // ★ মার্কস সেভ ফাংশন
+window._isSavingMarksEntry = false;
 window.saveAllMarks = async function() {
-    if (_marksEntryLocked && currentUserData?.role !== 'admin') { 
-        showToast('🔒 মার্কস এন্ট্রি লক করা আছে।', 'warn'); 
-        return; 
+    if (currentUserData?.role === 'teacher') {
+        const allowed = await window.loadTeacherMarkEntryPermission();
+
+        if (!allowed) {
+            showToast('🔒 এডমিন শিক্ষকদের মার্কস এন্ট্রি বন্ধ রেখেছেন।', 'error');
+            return;
+        }
     }
-    
+        
     reloadMarksContext();
     const { academicYear, examType } = window._marksContext;
     
@@ -49671,16 +49784,42 @@ window.saveAllMarks = async function() {
         return;
     }
     
+    // পরীক্ষার ধরন অনুযায়ী সর্বোচ্চ নম্বর যাচাই
+    const examFullMark = Number(
+        _examFullMarks?.[examType] || 100
+    );
+
     let hasInvalidMarks = false;
+
     document.querySelectorAll('.mark-input').forEach(inp => {
         const val = inp.value.trim();
-        if (val !== '' && !isNaN(val) && Number(val) > 100) {
+
+        if (
+            val !== '' &&
+            (!Number.isFinite(Number(val)) ||
+            Number(val) < 0 ||
+            Number(val) > examFullMark)
+        ) {
             hasInvalidMarks = true;
-            inp.classList.add('bg-red-100', 'text-red-600', 'font-bold');
+            inp.classList.add(
+                'bg-red-100',
+                'text-red-600',
+                'font-bold'
+            );
+        } else {
+            inp.classList.remove(
+                'bg-red-100',
+                'text-red-600',
+                'font-bold'
+            );
         }
     });
+
     if (hasInvalidMarks) {
-        showToast('⚠️ কিছু ঘরে ১০০-এর বেশি নম্বর দেওয়া আছে! দয়া করে ঠিক করুন।', 'error');
+        showToast(
+            `⚠️ এই পরীক্ষার পূর্ণমান ${examFullMark}। এর বেশি নম্বর দেওয়া যাবে না।`,
+            'error'
+        );
         return;
     }
     
@@ -49782,6 +49921,8 @@ window.saveAllMarks = async function() {
     });
 
     showToast(`💾 মার্কস সেভ হচ্ছে... (${examType === 'term1' ? '১ম সাময়িক' : examType === 'term2' ? '২য় সাময়িক' : examType === 'annual' ? 'বার্ষিক' : examType})`, 'info');
+
+    window._isSavingMarksEntry = true;
 
     try {
         const { doc, updateDoc, deleteField } = window.fbFuncs;
@@ -49907,6 +50048,15 @@ window.saveAllMarks = async function() {
     } catch (err) {
         console.error('❌ saveAllMarks error:', err);
         showToast('❌ সেভ ব্যর্থ: ' + err.message, 'error');
+    } finally {
+        window._isSavingMarksEntry = false;
+
+        // সেভ শেষ হলে একবারই মার্কশিট রিফ্রেশ হবে
+        const page = document.getElementById('result-marks-entry-page');
+
+        if (page && !page.classList.contains('hidden')) {
+            renderMarksEntryTable();
+        }
     }
 };
 
@@ -49954,7 +50104,13 @@ window.updateRowLiveStats = function(rIdx, deptParam, classParam) {
     }
 
     // ★★★ নতুন প্যারামিটারসহ কল করুন ★★★
-    const calc = calculateGradeAndDivision(dept, marksArray, currentClass, columnMeta);
+    const calc = calculateGradeAndDivision(
+        dept,
+        marksArray,
+        currentClass,
+        columnMeta,
+        window._marksContext?.examType || 'term2'
+    );
 
     totalEl.textContent = calc.total;
     avgEl.textContent   = calc.avg;
@@ -49972,7 +50128,10 @@ window.checkInvalidMark = function(input) {
     const val = input.value.trim();
     const numVal = val === '' ? 0 : Number(val);
     
-    if (numVal > 100) {
+    const examType = window._marksContext?.examType || 'term2';
+    const maxMark = Number(_examFullMarks?.[examType] || 100);
+
+    if (numVal > maxMark) {
         // ১০০-এর বেশি হলে লাল রঙ
         input.classList.add('bg-red-100', 'text-red-600', 'font-bold');
         input.classList.remove('bg-transparent');
@@ -50193,7 +50352,7 @@ function calcClassResultStats(dept, className) {
         }
 
         // ★★★ কলাম মেটা সহ ফাংশন কল ★★★
-        const calc = calculateGradeAndDivision(dept, marksArr, className, columnMeta);
+        const calc = calculateGradeAndDivision(dept, marksArr, className, columnMeta, currentExam);
         const grade = calc.grade;
 
         if (grade === 'অনুপস্থিত') absent++;
@@ -51161,6 +51320,18 @@ window.loadExamSettings = async function() {
                 _termWeights = data.termWeights;
                 localStorage.setItem('madrasa_term_weights', JSON.stringify(_termWeights));
             }
+            // Firestore থেকে পরীক্ষাভিত্তিক পূর্ণমান
+            if (data.examFullMarks !== undefined) {
+                _examFullMarks = {
+                    ..._examFullMarks,
+                    ...data.examFullMarks
+                };
+
+                localStorage.setItem(
+                    'madrasa_exam_full_marks',
+                    JSON.stringify(_examFullMarks)
+                );
+            }
             if (data.seatCapacity !== undefined) {
                 _seatCapacity = parseInt(data.seatCapacity) || 2;
                 localStorage.setItem('madrasa_seat_capacity', _seatCapacity);
@@ -51194,6 +51365,16 @@ window.addEventListener('load', loadExamSettings);
 window.populateExamSettingsUI = function() {
     if(document.getElementById('setting-award-limit')) document.getElementById('setting-award-limit').value = _awardLimit;
     if(document.getElementById('setting-merit-limit')) document.getElementById('setting-merit-limit').value = _meritLimit;
+    // পরীক্ষাভিত্তিক পূর্ণমান দেখানো
+    Object.keys(_examFullMarks).forEach(examType => {
+        const input = document.getElementById(
+            `setting-fullmarks-${examType}`
+        );
+
+        if (input) {
+            input.value = _examFullMarks[examType];
+        }
+    });
     if(document.getElementById('setting-default-pass')) document.getElementById('setting-default-pass').value = _defaultPassMark;
     if(document.getElementById('setting-hide-fail')) document.getElementById('setting-hide-fail').checked = _hideFailedInMerit;
     if(document.getElementById('setting-publish-status')) document.getElementById('setting-publish-status').checked = _examPublishStatus;
@@ -51232,12 +51413,13 @@ window.populateExamSettingsUI = function() {
     }
     toggleMandatorySubjectsUI();
 
-    // ★★★ নতুন যোগ: শিক্ষকের মার্কস এন্ট্রি অনুমতি টগল ★★★
+    // Firestore থেকে শিক্ষকের মার্কস এন্ট্রি অনুমতি লোড
     const teacherMarkEntryToggle = document.getElementById('setting-teacher-mark-entry');
+
     if (teacherMarkEntryToggle) {
-        // লোকাল স্টোরেজ থেকে স্ট্যাটাস নিই (ডিফল্ট: true)
-        const isAllowed = localStorage.getItem('madrasa_teacher_marks_allowed') !== 'false';
-        teacherMarkEntryToggle.checked = isAllowed;
+        window.loadTeacherMarkEntryPermission().then(isAllowed => {
+            teacherMarkEntryToggle.checked = isAllowed;
+        });
     }
     
     // গ্রেড স্কেল সেটিংস লোড
@@ -51273,7 +51455,41 @@ window.saveExamSettings = function() {
     if (t1 + t2 + an !== 100) { showToast('⚠️ সাময়িক ওজনের মোট যোগফল ১০০ হতে হবে!', 'warn'); return; }
     _termWeights = { term1: t1, term2: t2, annual: an };
     localStorage.setItem('madrasa_term_weights', JSON.stringify(_termWeights));
+    // পরীক্ষাভিত্তিক পূর্ণমান সংগ্রহ
+    const newExamFullMarks = {};
 
+    const examTypes = [
+        'term1',
+        'term2',
+        'model',
+        'qurbani',
+        'annual'
+    ];
+
+    for (const examType of examTypes) {
+        const input = document.getElementById(
+            `setting-fullmarks-${examType}`
+        );
+
+        const value = Number(input?.value);
+
+        if (!Number.isFinite(value) || value <= 0) {
+            showToast(
+                '⚠️ প্রতিটি পরীক্ষার পূর্ণমান সঠিকভাবে লিখুন।',
+                'error'
+            );
+            return;
+        }
+
+        newExamFullMarks[examType] = value;
+    }
+
+    _examFullMarks = newExamFullMarks;
+
+    localStorage.setItem(
+        'madrasa_exam_full_marks',
+        JSON.stringify(_examFullMarks)
+    );
     const selectedRule = document.querySelector('input[name="setting_pass_rule"]:checked')?.value || 'all_subjects';
     _passRule = selectedRule;
     localStorage.setItem('madrasa_pass_rule', _passRule);
@@ -51327,6 +51543,7 @@ window.saveExamSettings = function() {
             mandatorySubjects: _mandatorySubjects,
             watermarkText: _watermarkText,
             termWeights: _termWeights,
+            examFullMarks: _examFullMarks,
             seatCapacity: _seatCapacity,
             seatSorting: _seatSorting,
             gradeScale: { mumtaz: gMumtaz, jj: gJJ, jayed: gJayed, maqbul: gMaqbul },
@@ -51357,6 +51574,7 @@ async function saveExamSettingsToFirestore() {
             mandatorySubjects: _mandatorySubjects,
             watermarkText: _watermarkText,
             termWeights: _termWeights,
+            examFullMarks: _examFullMarks,
             seatCapacity: _seatCapacity,
             seatSorting: _seatSorting,
             updatedAt: serverTimestamp(),
@@ -51393,25 +51611,65 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
+// শিক্ষক মার্কস এন্ট্রির অনুমতি Firestore থেকে পড়বে
+window._teacherMarkEntryAllowed = true;
+
+window.loadTeacherMarkEntryPermission = async function() {
+    try {
+        const { doc, getDoc } = window.fbFuncs;
+        const snap = await getDoc(doc(window.fbDB, 'config', 'examSettings'));
+
+        // ডকুমেন্টে false থাকলেই বন্ধ; পুরোনো সেটিংস না থাকলে চালু
+        const allowed = snap.exists()
+            ? snap.data().teacherMarkEntryAllowed !== false
+            : true;
+
+        window._teacherMarkEntryAllowed = allowed;
+        localStorage.setItem('madrasa_teacher_marks_allowed', String(allowed));
+        return allowed;
+    } catch (err) {
+        console.error('শিক্ষক মার্কস অনুমতি পড়তে সমস্যা:', err);
+
+        // Firestore পড়া না গেলে আগের ক্যাশ ব্যবহার
+        const allowed = localStorage.getItem('madrasa_teacher_marks_allowed') !== 'false';
+        window._teacherMarkEntryAllowed = allowed;
+        return allowed;
+    }
+};
+
 // ★★★ নতুন যোগ: টগল বাটন ক্লিক করলে স্ট্যাটাস সেভ হবে ★★★
 window.toggleTeacherMarkEntryPermission = async function(isChecked) {
-    // লোকাল স্টোরেজে সেভ করি
-    localStorage.setItem('madrasa_teacher_marks_allowed', isChecked);
-    
-    // ফায়ারবেসে সেভ করি (যাতে সব ডিভাইসে আপডেট হয়)
-    if (window.fbDB && window.fbFuncs && currentUser) {
-        const { doc, setDoc, serverTimestamp } = window.fbFuncs;
-        try {
-            await setDoc(doc(window.fbDB, 'config', 'examSettings'), {
-                teacherMarkEntryAllowed: isChecked,
-                updatedAt: serverTimestamp()
-            }, { merge: true });
-        } catch (err) {
-            console.error('Toggle save error:', err);
+    const toggle = document.getElementById('setting-teacher-mark-entry');
+
+    try {
+        if (!window.fbDB || !window.fbFuncs || !currentUser) {
+            throw new Error('Firebase সংযোগ পাওয়া যায়নি');
         }
+
+        const { doc, setDoc, serverTimestamp } = window.fbFuncs;
+
+        await setDoc(doc(window.fbDB, 'config', 'examSettings'), {
+            teacherMarkEntryAllowed: isChecked,
+            updatedAt: serverTimestamp()
+        }, { merge: true });
+
+        window._teacherMarkEntryAllowed = isChecked;
+        localStorage.setItem('madrasa_teacher_marks_allowed', String(isChecked));
+
+        showToast(
+            isChecked
+                ? '✅ শিক্ষকরা মার্কস এন্ট্রি ও এডিট করতে পারবেন'
+                : '🔒 শিক্ষকদের মার্কস এন্ট্রি ও এডিট বন্ধ করা হয়েছে',
+            isChecked ? 'success' : 'info'
+        );
+    } catch (err) {
+        console.error('Toggle save error:', err);
+
+        // সেভ ব্যর্থ হলে টগল আগের অবস্থায় ফেরত
+        if (toggle) toggle.checked = !isChecked;
+
+        showToast('❌ অনুমতি পরিবর্তন সেভ হয়নি: ' + err.message, 'error');
     }
-    
-    showToast(isChecked ? '✅ শিক্ষকদের মার্কস এন্ট্রি চালু করা হয়েছে' : '🔒 শিক্ষকদের মার্কস এন্ট্রি বন্ধ করা হয়েছে', isChecked ? 'success' : 'info');
 };
 
 // ★★★ নতুন যোগ করুন: অটো-লগইন চেকার ★★★
@@ -67257,7 +67515,7 @@ let currentDeptData = [];
             });
 
             // ★★★ columnMeta সহ কল করুন ★★★
-            let calc = calculateGradeAndDivision(dept, marks, currentClass, columnMeta);
+            let calc = calculateGradeAndDivision(dept, marks, currentClass, columnMeta, currentExam);
 
             currentDeptData.push({
                 id: student.studentId || 'N/A',
@@ -67346,8 +67604,13 @@ let currentDeptData = [];
             if (student.grade === 'মুমতায' || student.grade === 'A+') gradeColor = 'text-emerald-700 font-bold';
             else if (student.grade === 'রাসিব' || student.grade === 'F') gradeColor = 'text-red-700 font-bold';
 
+            const passLimit = Number(_examFullMarks?.[currentExam] || 100)
+                * Number(_defaultPassMark || 33) / 100;
+
             let marksCellsHTML = student.marks.map(mark => {
-                const color = (mark < 33) ? 'text-red-600 font-bold' : 'text-slate-700';
+                const color = (mark > 0 && mark < passLimit)
+                    ? 'text-red-600 font-bold'
+                    : 'text-slate-700';
                 return `<td class="p-2 border text-center ${color}">${mark === 0 ? '—' : mark}</td>`;
             }).join('');
 
@@ -67573,7 +67836,7 @@ window.onTpDeptResultClassChange = async function(val) {
             });
 
             // ★★★ columnMeta সহ কল করুন ★★★
-            let calc = calculateGradeAndDivision(dept, marks, currentClass, columnMeta);
+            let calc = calculateGradeAndDivision(dept, marks, currentClass, columnMeta, currentExam);
 
             currentDeptData.push({
                 id: student.studentId || 'N/A', 
@@ -67640,8 +67903,13 @@ window.onTpDeptResultClassChange = async function(val) {
             if (student.grade === 'মুমতায' || student.grade === 'A+') gradeColor = 'text-emerald-700 font-bold';
             else if (student.grade === 'রাসিব' || student.grade === 'F') gradeColor = 'text-red-700 font-bold';
 
+            const passLimit = Number(_examFullMarks?.[currentExam] || 100)
+                * Number(_defaultPassMark || 33) / 100;
+
             let marksCellsHTML = student.marks.map(mark => {
-                const color = (mark < 33) ? 'text-red-600 font-bold' : 'text-slate-700';
+                const color = (mark > 0 && mark < passLimit)
+                    ? 'text-red-600 font-bold'
+                    : 'text-slate-700';
                 return `<td class="p-2 border text-center ${color}">${mark === 0 ? '—' : mark}</td>`;
             }).join('');
 
@@ -72171,22 +72439,23 @@ async function startStudentsRealtimeListener() {
                 });
             });
             
-            // একসাথে মিলাই
-            studentsCache = [...manualStudents, ...admittedStudents];
-            studentsCache.sort((a, b) => {
-                const d = (a.dept || '').localeCompare(b.dept || '');
-                if (d !== 0) return d;
-                const c = (a.className || '').localeCompare(b.className || '');
-                if (c !== 0) return c;
-                return (a.name || '').localeCompare(b.name || '');
-            });
+            // একসাথে মিলাই এবং আইডি অনুযায়ী সাজাই
+            studentsCache = sortStudentsById([
+                ...manualStudents,
+                ...admittedStudents
+            ]);
             
             studentsLoaded = true;
             console.log(`🔄 Real-time reload: ${studentsCache.length} জন`);
             
             // খোলা টেবিল/রেজাল্ট রিফ্রেশ
-            if (document.getElementById('result-marks-entry-page')?.classList.contains('hidden') === false) {
-                if (typeof renderMarksEntryTable === 'function') renderMarksEntryTable();
+            if (
+                !window._isSavingMarksEntry &&
+                document.getElementById('result-marks-entry-page')?.classList.contains('hidden') === false
+            ) {
+                if (typeof renderMarksEntryTable === 'function') {
+                    renderMarksEntryTable();
+                }
             }
             if (document.getElementById('results-dept-page')?.classList.contains('hidden') === false) {
                 if (typeof renderResultDeptPage === 'function') renderResultDeptPage();
@@ -72925,7 +73194,7 @@ function buildGpClassResultPreview(myStudent, loadedClassmates = null) {
 
         if (!isIncomplete) {
             try {
-                calc = calculateGradeAndDivision(dept, marksArr, className, columnMeta);
+                calc = calculateGradeAndDivision(dept, marksArr, className, columnMeta, window._marksContext?.examType || 'term2');
             } catch (e) {
                 calc = { grade: '—', total: 0, avg: '0.00' };
             }
@@ -91541,7 +91810,8 @@ window.openTpBookMarksEntry = async function(bookName, className, dept) {
 
     const content = document.getElementById('tp-dynamic-content');
     if (!content) return;
-
+    // পেজ তৈরির আগে Firestore থেকে অনুমতি যাচাই
+    const teacherCanEditMarks = await window.loadTeacherMarkEntryPermission();
     // ১. চলতি সেশন ও টার্ম বের করি
     const academicYear = window._marksContext?.academicYear || (typeof getCurrentYear === 'function' ? getCurrentYear() : '');
     const examType = window._marksContext?.examType || 'term2';
@@ -91680,20 +91950,19 @@ window.openTpBookMarksEntry = async function(bookName, className, dept) {
                 }
             }
 
-            // ★★★ লকিং সিস্টেম ★★★
-            // যদি এডমিন (by === 'admin') অথবা শিক্ষক আগেই (by === 'teacher') সেভ করে ফেলে, তবে লক হবে।
-            const cellMeta = (typeof getStudentMarkMeta === 'function')
-                ? (getStudentMarkMeta(s, marksKey, targetKey) || (legacyTargetKey ? getStudentMarkMeta(s, marksKey, legacyTargetKey) : null))
-                : null;
-            
-            // ★★★ নতুন ফিক্স: cellMeta.by না থাকলে বা null হলে লক হবে না ★★★
-            const isLocked = !!(cellMeta && cellMeta.by && cellMeta.by !== null);
-            const lockClass = isLocked ? 'bg-slate-100 cursor-not-allowed text-slate-500' : 'bg-white focus:ring-2 focus:ring-blue-500';
-            const lockAttr = isLocked ? `readonly title='লক করা আছে — পরিবর্তনের জন্য এডমিনের সাথে যোগাযোগ করুন'` : `onkeydown="handleTpBookMarksKeydown(event, ${i})"`;
+            // marksMeta অনুযায়ী আর কোনো লক হবে না
+            const isLocked = currentUserData?.role === 'teacher' && !teacherCanEditMarks;
 
-            // লক হলে আইকন দেখাই
-            const indicatorHTML = isLocked 
-                ? `<span class="absolute top-0 right-0 text-[8px] bg-slate-300 text-slate-700 px-1 rounded-bl font-bold"><i class="fa-solid fa-lock"></i></span>` 
+            const lockClass = isLocked
+                ? 'bg-slate-100 cursor-not-allowed text-slate-500'
+                : 'bg-white focus:ring-2 focus:ring-blue-500';
+
+            const lockAttr = isLocked
+                ? `readonly title='এডমিন শিক্ষকদের মার্কস এন্ট্রি বন্ধ রেখেছেন'`
+                : `onkeydown="handleTpBookMarksKeydown(event, ${i})"`;
+
+            const indicatorHTML = isLocked
+                ? `<span class="absolute top-0 right-0 text-[8px] bg-slate-300 text-slate-700 px-1 rounded-bl font-bold"><i class="fa-solid fa-lock"></i></span>`
                 : '';
 
             return `
@@ -91720,7 +91989,7 @@ window.openTpBookMarksEntry = async function(bookName, className, dept) {
         area.innerHTML = `
             <div class="mb-3 flex justify-between items-center flex-wrap gap-2">
                 <span class="badge bg-blue-100 text-blue-800 text-[10px] font-bold px-2 py-1"><i class="fa-solid fa-users"></i> মোট ${students.length} জন ছাত্র</span>
-                <p class="text-[10px] text-rose-600 font-bold"><i class="fa-solid fa-circle-info"></i> নম্বর একবার সেভ হলে আর পরিবর্তন করা যাবে না।</p>
+                <p class="text-[10px] text-rose-600 font-bold"><i class="fa-solid fa-circle-info"></i> অনুমতি চালু থাকলে সেভ করা নম্বরও পুনরায় এডিট করা যাবে।</p>
             </div>
 
             <div class="overflow-x-auto border border-slate-200 rounded-lg">
@@ -91773,6 +92042,15 @@ window.handleTpBookMarksKeydown = function(event, currentIndex) {
 // ★★★ শিক্ষক পোর্টাল — নির্দিষ্ট কিতাবের মার্কস সেভ ★★★
 // ═══════════════════════════════════════════════════════════════
 window.saveTpSingleBookMarks = async function(bookName, className, dept, colKey, colType) {
+    // শিক্ষক হলে সেভের আগেও অনুমতি যাচাই
+    if (currentUserData?.role === 'teacher') {
+        const allowed = await window.loadTeacherMarkEntryPermission();
+
+        if (!allowed) {
+            showToast('🔒 এডমিন শিক্ষকদের মার্কস এন্ট্রি বন্ধ রেখেছেন।', 'error');
+            return;
+        }
+    }
     // ১. চলতি সেশন ও টার্ম বের করি
     const academicYear = window._marksContext?.academicYear || (typeof getCurrentYear === 'function' ? getCurrentYear() : '');
     const examType = window._marksContext?.examType || 'term2';
@@ -91800,10 +92078,10 @@ window.saveTpSingleBookMarks = async function(bookName, className, dept, colKey,
         const sId = inp.dataset.studentId;
         if (!sId) return;
 
-        // ★★★ চেক করা হচ্ছে ইনপুটটি লক কি না (readonly বা disable) ★★★
-        if (inp.hasAttribute('readonly') || inp.disabled) {
+        // শুধু টগল বন্ধ থাকলে ইনপুট বাদ যাবে
+        if (currentUserData?.role === 'teacher' && !window._teacherMarkEntryAllowed) {
             skippedLockedCount++;
-            return; // লক করা ঘর স্কিপ করি
+            return;
         }
 
         const rawVal = inp.value.trim();
@@ -93967,31 +94245,38 @@ window.renderTeacherStudentReports = async function(root) {
             getDoc
         } = window.fbFuncs;
 
-        // দায়িত্বপ্রাপ্ত জামাতের তালিকা সংগ্রহ
-        let assignments = window.configData?.assignments || {};
+        const teacherName =
+            window.currentUserData?.teacherName ||
+            window.currentUserData?.name;
 
-        if (!Object.keys(assignments).length) {
-            const configSnap = await getDoc(
-                doc(window.fbDB, 'config', 'main')
-            );
-
-            if (configSnap.exists()) {
-                assignments = configSnap.data().assignments || {};
-            }
+        if (!teacherName) {
+            throw new Error('শিক্ষকের নাম পাওয়া যায়নি।');
         }
 
-        // এই শিক্ষকের দায়িত্বপ্রাপ্ত জামাত খুঁজে বের করা
-        const myClasses = Object.entries(assignments).filter(
-            ([classKey, assignedNames]) =>
-                Array.isArray(assignedNames) &&
-                assignedNames.some(name =>
-                    teacherNames.includes(String(name).trim())
+        const reportSnap = await getDocs(
+            query(
+                collection(window.fbDB, 'guardianReports'),
+                where(
+                    'recipientTeacherNames',
+                    'array-contains',
+                    teacherName
                 )
+            )
         );
 
-        // জামাত অনুযায়ী অভিভাবকের রিপোর্ট লোড
         const reports = [];
         const seenReports = new Set();
+
+        reportSnap.forEach(d => {
+            if (seenReports.has(d.id)) return;
+
+            seenReports.add(d.id);
+
+            reports.push({
+                id: d.id,
+                ...d.data()
+            });
+        });
 
         const reportSnaps = await Promise.all(
             teacherNames.map(name =>
