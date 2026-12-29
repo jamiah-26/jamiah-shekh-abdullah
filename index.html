@@ -2084,13 +2084,12 @@ header button {
 
     position: relative !important;
     padding: 14px !important;
-    background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%) !important;
+    background: #ffffff !important;
     border: 1px solid #e2e8f0 !important;
     border-radius: 20px !important;
     box-shadow:
-        0 1px 2px rgba(15, 23, 42, 0.04),
-        0 8px 24px rgba(15, 23, 42, 0.06),
-        inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+        0 4px 10px rgba(15, 23, 42, 0.10),
+        0 10px 25px rgba(15, 23, 42, 0.08) !important;
 }
 
 /* প্লেটের ভেতরে সূক্ষ্ম ডট-টেক্সচার */
@@ -2126,7 +2125,11 @@ header button {
     background: #ffffff !important;
     border: 1px solid #e2e8f0 !important;
     border-radius: 16px !important;
-    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06) !important;
+    box-shadow:
+        0 3px 6px rgba(15, 23, 42, 0.10),
+        0 8px 16px rgba(15, 23, 42, 0.12),
+        0 14px 24px rgba(15, 23, 42, 0.06),
+        inset 0 1px 0 rgba(255, 255, 255, 1) !important;
 
     transition: transform .25s ease, box-shadow .25s ease,
                 border-color .25s ease !important;
@@ -2374,7 +2377,11 @@ header button {
         padding: 10px 4px !important;
         gap: 6px !important;
         border-radius: 13px !important;
-        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06) !important;
+        box-shadow:
+            0 3px 6px rgba(15, 23, 42, 0.12),
+            0 7px 14px rgba(15, 23, 42, 0.14),
+            0 12px 20px rgba(15, 23, 42, 0.07),
+            inset 0 1px 0 rgba(255, 255, 255, 1) !important;
     }
 
     #tp-dashboard-area > .grid > button > i {
@@ -2503,7 +2510,7 @@ header button {
     /* ★ আরও হালকা আকাশী প্লেট */
     position: relative !important;
     padding: 12px !important;
-    background: linear-gradient(180deg, #f0f9ff 0%, #e0f2fe 100%) !important;
+    background: #ffffff !important;
     border: 1px solid #e0f2fe !important;
     border-radius: 18px !important;
     box-shadow:
@@ -8394,33 +8401,6 @@ header button {
                         </div>
                     </div>
 
-                    <!-- ৪. পরীক্ষার কনফিগারেশন ও পাবলিশ স্ট্যাটাস -->
-                    <div class="bg-orange-50 border border-orange-200 rounded-xl p-4">
-                        <h4 class="text-sm font-bold text-orange-900 mb-3 flex items-center gap-2">
-                            <i class="fa-solid fa-bullhorn"></i> পরীক্ষার স্ট্যাটাস ও পাবলিশিং
-                        </h4>
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div class="bg-white rounded border border-orange-200 p-3 flex items-center justify-between">
-                                <div>
-                                    <p class="text-sm font-bold text-slate-800">রেজাল্ট পাবলিশ</p>
-                                </div>
-                                <label class="relative inline-flex items-center cursor-pointer">
-                                    <input type="checkbox" id="setting-publish-status" class="sr-only peer">
-                                    <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
-                                </label>
-                            </div>
-                            <div class="bg-white rounded border border-orange-200 p-3 flex items-center justify-between">
-                                <div>
-                                    <p class="text-sm font-bold text-slate-800">মার্কস এন্ট্রি লক</p>
-                                </div>
-                                <label class="relative inline-flex items-center cursor-pointer">
-                                    <input type="checkbox" id="setting-marks-lock" class="sr-only peer">
-                                    <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-red-600"></div>
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-
                     <!-- ★★★ নতুন: শরীয়াহ মেধাতালিকা গ্রুপিং টগল ★★★ -->
                     <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-4 mt-3">
                         <h4 class="text-sm font-bold text-indigo-900 mb-2 flex items-center gap-2">
@@ -10063,7 +10043,7 @@ function getStudentRankInClass(student) {
 
             if (isSpecialQuran) {
                 if (num > 0) data.hasAnyMarks = true;
-                if (num < 50) data.isFail = true;
+                if (num < _quranPassMark) data.isFail = true;
             } else {
                 data.total += num;
                 data.hasAnyMarks = true;
@@ -10165,7 +10145,7 @@ function getClassPassFailStats(dept, className, section) {
             if (num === 0) anyAbsent = true;
             
             if (isSpecialQuran) {
-                if (num < 50) anyFail = true;
+                if (num < _quranPassMark) anyFail = true;
             } else {
                 const cfg = getExamMarksConfig(book);
                 if (num < cfg.passMarks) anyFail = true;
@@ -47632,7 +47612,7 @@ function calculateGradeAndDivision(
     if (dept === 'hifz') activePassRule = window._hifzPassRule || 'all_subjects';
     else if (dept === 'maktab' || dept === 'noorani') activePassRule = window._maktabPassRule || 'all_subjects';
     const _mandatorySubs = window._mandatorySubjects || [];
-    const _defaultPass = window._defaultPassMark || 33;
+    const _defaultPass = _defaultPassMark || 33;
 
     // ৩. কলাম মেটা থেকে কুরআন ও মিয়ারী খোঁজা
     let quranIndex = -1;
@@ -47668,7 +47648,7 @@ function calculateGradeAndDivision(
         const quranMark = gradeMarks[quranIndex] !== null ? gradeMarks[quranIndex] : 0;
         
         // কুরআনের ৫০ নম্বরের লজিক (অপরিবর্তিত)
-        if (quranMark < 50) return { grade: 'রাসিব', total: totalMarks, avg: avgMarks.toFixed(2) };
+        if (quranMark < _quranPassMark) return { grade: 'রাসিব', total: totalMarks, avg: avgMarks.toFixed(2) };
         
         // কুরআন বাদে বাকি বিষয়
         const otherMarks = marks.filter((m, i) => i !== quranIndex && m !== null);
@@ -48272,6 +48252,7 @@ let _currentResultTab = 'overview';
 let _awardLimit = 3;     
 let _meritLimit = 10;  
 let _defaultPassMark = 33;   
+let _quranPassMark = 50;
 let _hideFailedInMerit = true; 
 let _examPublishStatus = false; 
 let _marksEntryLocked = false;  
@@ -51231,6 +51212,10 @@ window.loadExamSettings = async function() {
     const savedAward = localStorage.getItem('madrasa_award_limit'); if (savedAward) _awardLimit = parseInt(savedAward);
     const savedMerit = localStorage.getItem('madrasa_merit_limit'); if (savedMerit) _meritLimit = parseInt(savedMerit);
     const savedPass = localStorage.getItem('madrasa_default_pass'); if (savedPass) _defaultPassMark = parseInt(savedPass);
+    const savedQuranPass = localStorage.getItem('madrasa_quran_pass');
+    if (savedQuranPass !== null) {
+        _quranPassMark = Number(savedQuranPass);
+    }
     const savedHideFail = localStorage.getItem('madrasa_hide_fail'); if (savedHideFail) _hideFailedInMerit = (savedHideFail === 'true');
     
     _examPublishStatus = localStorage.getItem('madrasa_publish_status') === 'true';
@@ -51299,6 +51284,10 @@ window.loadExamSettings = async function() {
             if (data.defaultPassMark !== undefined) {
                 _defaultPassMark = parseInt(data.defaultPassMark) || 33;
                 localStorage.setItem('madrasa_default_pass', _defaultPassMark);
+            }
+            if (data.quranPassMark !== undefined) {
+                _quranPassMark = Number(data.quranPassMark);
+                localStorage.setItem('madrasa_quran_pass', _quranPassMark);
             }
             if (data.hideFailedInMerit !== undefined) {
                 _hideFailedInMerit = data.hideFailedInMerit === true;
@@ -51376,6 +51365,9 @@ window.populateExamSettingsUI = function() {
         }
     });
     if(document.getElementById('setting-default-pass')) document.getElementById('setting-default-pass').value = _defaultPassMark;
+    if (document.getElementById('setting-quran-pass')) {
+        document.getElementById('setting-quran-pass').value = _quranPassMark;
+    }
     if(document.getElementById('setting-hide-fail')) document.getElementById('setting-hide-fail').checked = _hideFailedInMerit;
     if(document.getElementById('setting-publish-status')) document.getElementById('setting-publish-status').checked = _examPublishStatus;
     if(document.getElementById('setting-marks-lock')) document.getElementById('setting-marks-lock').checked = _marksEntryLocked;
@@ -51443,6 +51435,19 @@ window.saveExamSettings = function() {
     const awardInput = document.getElementById('setting-award-limit'); if (awardInput) { _awardLimit = parseInt(awardInput.value) || 3; localStorage.setItem('madrasa_award_limit', _awardLimit); }
     const meritInput = document.getElementById('setting-merit-limit'); if (meritInput) { _meritLimit = parseInt(meritInput.value) || 10; localStorage.setItem('madrasa_merit_limit', _meritLimit); }
     const passInput = document.getElementById('setting-default-pass'); if (passInput) { _defaultPassMark = parseInt(passInput.value) || 33; localStorage.setItem('madrasa_default_pass', _defaultPassMark); }
+    const quranPassInput = document.getElementById('setting-quran-pass');
+
+    if (quranPassInput) {
+        const quranPassValue = Number(quranPassInput.value);
+
+        if (!Number.isFinite(quranPassValue) || quranPassValue < 1 || quranPassValue > 100) {
+            showToast('কুরআনের পাশ নম্বর ১ থেকে ১০০-এর মধ্যে দিন।', 'error');
+            return;
+        }
+
+        _quranPassMark = quranPassValue;
+        localStorage.setItem('madrasa_quran_pass', _quranPassMark);
+    }
     const hideFailInput = document.getElementById('setting-hide-fail'); if (hideFailInput) { _hideFailedInMerit = hideFailInput.checked; localStorage.setItem('madrasa_hide_fail', _hideFailedInMerit); }
     const publishInput = document.getElementById('setting-publish-status'); if(publishInput) { _examPublishStatus = publishInput.checked; localStorage.setItem('madrasa_publish_status', _examPublishStatus); }
     const lockInput = document.getElementById('setting-marks-lock'); if(lockInput) { _marksEntryLocked = lockInput.checked; localStorage.setItem('madrasa_marks_lock', _marksEntryLocked); }
@@ -51538,6 +51543,7 @@ window.saveExamSettings = function() {
             awardLimit: _awardLimit,
             meritLimit: _meritLimit,
             defaultPassMark: _defaultPassMark,
+            quranPassMark: _quranPassMark,
             hideFailedInMerit: _hideFailedInMerit,
             requireSubjectPass: _requireSubjectPass,
             mandatorySubjects: _mandatorySubjects,
@@ -51569,6 +51575,7 @@ async function saveExamSettingsToFirestore() {
             awardLimit: _awardLimit,
             meritLimit: _meritLimit,
             defaultPassMark: _defaultPassMark,
+            quranPassMark: _quranPassMark,
             hideFailedInMerit: _hideFailedInMerit,
             requireSubjectPass: _requireSubjectPass,
             mandatorySubjects: _mandatorySubjects,
@@ -63776,7 +63783,7 @@ window.showTeacherPortal = function() {
     const teacherPhotoURL = currentUser?.photoURL || '';
     
     const portalHTML = `
-        <div id="teacher-portal-view" class="min-h-screen bg-slate-100 pb-20">
+        <div id="teacher-portal-view" class="min-h-screen bg-[#f4e4e8] pb-20">
             <!-- হেডার -->
             <header class="portal-islamic-header p-3 sticky top-0 z-50">
                 <div class="max-w-4xl mx-auto flex justify-between items-center">
@@ -63835,22 +63842,20 @@ window.showTeacherPortal = function() {
             <div id="tp-dashboard-area" class="max-w-4xl mx-auto px-4 mt-0">
 
                 <!-- ★★★ শিক্ষক পোর্টালের নতুন প্রোফাইল স্ট্যাটাসবার ★★★ -->
-                <div class="pt-4">
-                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 relative overflow-hidden mb-4">
+                <div class="pt-1 md:pt-2">
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 relative overflow-hidden mb-3 md:mb-4">
 
                         <div class="absolute top-0 right-0 w-24 h-24 bg-emerald-50 rounded-bl-full z-0"></div>
 
                         <div class="relative z-10 flex items-stretch">
 
-                            <!-- বাম পাশে শিক্ষকের ছবি -->
-                            <div class="w-[100px] md:w-[145px] flex-shrink-0
-                                        p-0 md:p-3 flex items-stretch md:items-center justify-center">
+                            <!-- বাম পাশে শিক্ষকের স্কয়ার ছবি -->
+                            <div class="w-[88px] md:w-[145px] flex-shrink-0 px-1 py-0.5 md:p-2 flex items-center justify-center">
 
-                                <div class="w-full h-auto min-h-[72px] md:w-[120px] md:h-[120px]
-                                            md:min-h-0 rounded-r-lg md:rounded-xl overflow-hidden
-                                            border-0 md:border-2 border-teal-100 bg-teal-50 shadow-sm relative">
+                                <div class="w-[76px] h-[76px] aspect-square md:w-[120px] md:h-[120px]
+                                            rounded-lg md:rounded-xl overflow-hidden
+                                            border border-teal-100 md:border-2 bg-teal-50 shadow-sm relative">
 
-                                    <!-- শিক্ষকের প্রোফাইল ছবি -->
                                     <img
                                         id="tp-teacher-profile-photo"
                                         src=""
@@ -63858,10 +63863,9 @@ window.showTeacherPortal = function() {
                                         class="absolute inset-0 w-full h-full object-cover hidden"
                                     >
 
-                                    <!-- ছবি না থাকলে এই আইকন দেখাবে -->
                                     <div
                                         id="tp-teacher-profile-placeholder"
-                                        class="w-full h-full flex items-center justify-center text-teal-600 text-4xl"
+                                        class="w-full h-full flex items-center justify-center text-teal-600 text-3xl md:text-4xl"
                                     >
                                         <i class="fa-solid fa-user-tie"></i>
                                     </div>
@@ -63871,17 +63875,14 @@ window.showTeacherPortal = function() {
                                         type="button"
                                         onclick="document.getElementById('tp-profile-photo-input').click()"
                                         title="প্রোফাইল ছবি পরিবর্তন"
-                                        class="absolute bottom-0 right-0 z-20
-                                            w-4 h-4 p-0
+                                        class="absolute bottom-0 right-0 z-20 w-5 h-5
                                             flex items-center justify-center
-                                            text-white bg-teal-700/70
-                                            rounded-tl-md
+                                            text-white bg-teal-700/80 rounded-tl-md
                                             hover:bg-teal-700 transition"
                                     >
                                         <i class="fa-solid fa-pen" style="font-size:8px; line-height:1;"></i>
                                     </button>
 
-                                    <!-- ছবি আপলোড ইনপুট -->
                                     <input
                                         type="file"
                                         id="tp-profile-photo-input"
@@ -63889,15 +63890,14 @@ window.showTeacherPortal = function() {
                                         class="hidden"
                                         onchange="window.changeTeacherProfilePhoto(this)"
                                     >
-
                                 </div>
                             </div>
 
                             <!-- ডান পাশের তথ্য -->
-                            <div class="flex-1 min-w-0 py-2 pr-2 md:py-4 md:pr-4">
+                            <div class="flex-1 min-w-0 py-0.5 md:py-2 pr-1 md:pr-4">
 
-                                <!-- প্রথম লাইন: শ্রেণি, ছাত্র ও উপস্থিতি -->
-                                <div class="grid grid-cols-3 gap-1 md:gap-4 min-h-[75px] items-center">
+                                <!-- শ্রেণি, ছাত্র ও উপস্থিতি -->
+                                <div class="grid grid-cols-3 gap-1 md:gap-4 min-h-[48px] md:min-h-[60px] items-center">
 
                                     <!-- শ্রেণি -->
                                     <div class="flex flex-col items-center justify-center text-center border-r border-slate-200 px-1 min-w-0">
@@ -63932,9 +63932,9 @@ window.showTeacherPortal = function() {
 
                                 </div>
 
-                                <!-- জরুরি নোটিশ: ডান পাশের নিচে -->
+                                <!-- জরুরি নোটিশ -->
                                 <div onclick="switchTpTab('live-events')"
-                                    class="mt-2 pt-2 border-t border-slate-200 flex items-center justify-between gap-1 cursor-pointer hover:bg-slate-50 p-1.5 rounded-lg transition-colors">
+                                    class="mt-1 md:mt-1.5 pt-1 md:pt-1.5 border-t border-slate-200 flex items-center justify-between gap-1 cursor-pointer hover:bg-slate-50 p-1 rounded-lg transition-colors">
 
                                     <div class="flex items-center gap-1.5 overflow-hidden min-w-0 flex-1">
 
@@ -63942,9 +63942,7 @@ window.showTeacherPortal = function() {
                                             <i class="fa-solid fa-bullhorn"></i> নোটিশ
                                         </span>
 
-                                        <!-- নোটিশ ও কাউন্টডাউন একসঙ্গে চলবে -->
                                         <div class="flex-1 min-w-0 overflow-hidden whitespace-nowrap">
-
                                             <div class="tp-notice-marquee inline-flex items-center gap-2">
 
                                                 <span id="tp-live-event-notice"
@@ -63957,7 +63955,6 @@ window.showTeacherPortal = function() {
                                                 </span>
 
                                             </div>
-
                                         </div>
                                     </div>
 
@@ -72478,14 +72475,6 @@ async function startStudentsRealtimeListener() {
                     if (classSel && classSel.value) {
                         window.onTpDeptResultClassChange(classSel.value);
                     }
-                }
-
-                if (window._tpExamState.sub === 'entry' && window._tpCurrentBookState) {
-                    window.openTpBookMarksEntry(
-                        window._tpCurrentBookState.bookName, 
-                        window._tpCurrentBookState.className, 
-                        window._tpCurrentBookState.dept
-                    );
                 }
                
                 if (document.getElementById('teacher-portal-view')) {
@@ -92237,11 +92226,6 @@ window.saveTpSingleBookMarks = async function(bookName, className, dept, colKey,
                 await renderMarksEntryTable();
             }
             
-            // সফলভাবে সেভ হওয়ার পর পেজটি রিফ্রেশ করে লক দেখাই
-            setTimeout(() => {
-                window.openTpBookMarksEntry(bookName, className, dept);
-            }, 300);
-
         } else {
             showToast('❌ কোন ডাটা সেভ হয়নি', 'error');
         }
@@ -99662,6 +99646,7 @@ window.renderAllTeachersDirectory = async function(container) {
         z-index: 10;
     }
 }
+
 </style>
 </body>
 </html>
