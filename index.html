@@ -93027,27 +93027,39 @@ window.sendTeacherReport = async function() {
     try {
         const { collection, addDoc, serverTimestamp } = window.fbFuncs;
 
-        const batchTime = serverTimestamp();
+        const recipientNames = recipients.map(t => t.name);
 
-        for (const teacher of recipients) {
-            await addDoc(collection(window.fbDB, 'teacherReports'), {
-                direction: 'toTeacher',
-                recipientName: teacher.name,
-                recipientDept: teacher.dept || '',
-                title,
-                message,
-                date,
-                deadlineDays,
-                senderRole,
-                senderName,
-                signature,
-                status: 'unread',
-                createdAt: batchTime,
-                createdBy: currentUserData?.name || 'Admin'
-            });
-        }
+        const recipientDept = mode === 'dept'
+            ? document.getElementById('tr-dept').value
+            : '';
 
-        showToast(`সফলভাবে ${recipients.length} জন শিক্ষককে রিপোর্ট পাঠানো হয়েছে`, 'success');
+        await addDoc(collection(window.fbDB, 'teacherReports'), {
+            direction: 'toTeacher',
+
+            recipientMode: mode,
+            recipientNames: recipientNames,
+
+            // সকল শিক্ষক বা বিভাগ হলে নাম দেখানোর প্রয়োজন নেই
+            recipientName: (mode === 'all' || mode === 'dept')
+                ? ''
+                : recipientNames.join(', '),
+
+            recipientDept: recipientDept,
+
+            title,
+            message,
+            date,
+            deadlineDays,
+            senderRole,
+            senderName,
+            signature,
+
+            status: 'unread',
+            createdAt: serverTimestamp(),
+            createdBy: currentUserData?.name || 'Admin'
+        });
+
+        showToast(`একটি রিপোর্ট ${recipients.length} জন শিক্ষককে পাঠানো হয়েছে`, 'success');
 
         renderTeacherReportSendForm();
 
@@ -93141,7 +93153,17 @@ window.renderTeacherReportList = async function(view, searchText = '') {
 
                             <p class="text-xs text-sky-700 mt-1">
                                 ${view === 'history'
-                                    ? 'প্রাপক: ' + (x.recipientName || '')
+                                    ? (
+                                        x.recipientMode === 'all'
+                                            ? 'প্রাপক: সকল শিক্ষক'
+                                            : x.recipientMode === 'dept'
+                                                ? 'প্রাপক বিভাগ: ' + (x.recipientDept || '')
+                                                : 'প্রাপক: ' + (
+                                                    x.recipientNames?.join(', ') ||
+                                                    x.recipientName ||
+                                                    ''
+                                                )
+                                    )
                                     : 'প্রেরক: ' + (x.teacherName || '')}
                             </p>
 
@@ -93866,26 +93888,38 @@ window.renderTeacherPortalReceived = async function(root) {
             throw new Error('শিক্ষকের নাম পাওয়া যায়নি। পুনরায় লগইন করুন।');
         }
 
-        const q = query(
-            collection(window.fbDB, 'teacherReports'),
-            where('direction', '==', 'toTeacher'),
-            where('recipientName', '==', teacherName)
-        );
+        const reportsRef = collection(window.fbDB, 'teacherReports');
 
-        const snap = await getDocs(q);
+        const [newSnap, oldSnap] = await Promise.all([
 
-        const reports = [];
+            // নতুন রিপোর্ট: recipientNames অ্যারে দিয়ে খোঁজা
+            getDocs(query(
+                reportsRef,
+                where('direction', '==', 'toTeacher'),
+                where('recipientNames', 'array-contains', teacherName)
+            )),
 
-        snap.forEach(d => {
-            const x = { id: d.id, ...d.data() };
+            // পুরোনো রিপোর্ট: recipientName দিয়ে খোঁজা
+            getDocs(query(
+                reportsRef,
+                where('direction', '==', 'toTeacher'),
+                where('recipientName', '==', teacherName)
+            ))
+        ]);
 
-            if (
-                x.direction === 'toTeacher' &&
-                x.recipientName === teacherName
-            ) {
-                reports.push(x);
-            }
+        // একই রিপোর্ট যেন দুবার না আসে
+        const reportMap = new Map();
+
+        [newSnap, oldSnap].forEach(snap => {
+            snap.forEach(d => {
+                reportMap.set(d.id, {
+                    id: d.id,
+                    ...d.data()
+                });
+            });
         });
+
+        const reports = [...reportMap.values()];
 
         reports.sort((a, b) =>
             String(b.date || '').localeCompare(String(a.date || ''))
