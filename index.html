@@ -31540,7 +31540,12 @@ window.syncRecruitmentTeachersToConfig = async function (records) {
     });
 
     // সীমিত পরিচিতি-তথ্য আলাদা teacherDirectory কালেকশনে সেভ
-    const { doc, setDoc, serverTimestamp } = window.fbFuncs;
+    const {
+        doc,
+        setDoc,
+        getDoc,
+        serverTimestamp
+    } = window.fbFuncs;
 
     for (const item of directoryWrites) {
         await setDoc(
@@ -31573,22 +31578,42 @@ window.syncRecruitmentTeachersToConfig = async function (records) {
     // মূল config-এ শুধু আগের মতো হালকা শিক্ষক তালিকা
     configData.teachers = list;
 
+    // =====================================================
+    // শুধু শিক্ষক তালিকা আপডেট হবে
+    // assignments বা অন্য কোনো config মুছে যাবে না
+    // =====================================================
+
+    const configRef = doc(
+        window.fbDB,
+        CONFIG_DOC_PATH,
+        CONFIG_DOC_ID
+    );
+
     await setDoc(
-        doc(window.fbDB, CONFIG_DOC_PATH, CONFIG_DOC_ID),
+        configRef,
         {
-            ...configData,
+            teachers: list,
             updatedAt: serverTimestamp(),
             updatedBy: window.currentUser?.uid || 'unknown'
-        }
+        },
+        { merge: true }
     );
 
-    localStorage.setItem(
-        'madrasa_config_cache_v3',
-        JSON.stringify(configData)
-    );
+    // Firestore থেকে সর্বশেষ সম্পূর্ণ কনফিগ আবার পড়ুন
+    const latestSnap = await getDoc(configRef);
 
-    if (typeof applyConfig === 'function') {
-        applyConfig(configData);
+    if (latestSnap.exists()) {
+
+        const latestConfig = latestSnap.data();
+
+        // সর্বশেষ সম্পূর্ণ কনফিগ অ্যাপে প্রয়োগ
+        applyConfig(latestConfig);
+
+        // সর্বশেষ কনফিগ ক্যাশে সংরক্ষণ
+        localStorage.setItem(
+            'madrasa_config_cache_v3',
+            JSON.stringify(latestConfig)
+        );
     }
 
     return true;
@@ -35253,30 +35278,48 @@ async function loadStudentsFromFirestore() {
 
 // ★ শিক্ষক nào কোন জামাত দেখতে পারবে (assignment থেকে)
 function getTeacherAllowedClasses() {
+
     if (currentUserData?.role === 'admin') return null;
     if (currentUserData?.role !== 'teacher') return [];
 
-    const myName = currentUserData.teacherName || currentUserData.name;
+    const normalizeName = value =>
+        String(value || '')
+            .normalize('NFC')
+            .replace(/\s+/g, ' ')
+            .trim();
+
+    const myNames = new Set([
+        normalizeName(currentUserData.teacherName),
+        normalizeName(currentUserData.name)
+    ].filter(Boolean));
+
     const assignments = configData?.assignments || {};
     const allowed = new Set();
 
     Object.entries(assignments).forEach(([key, names]) => {
 
-        if (!Array.isArray(names) || !names.includes(myName)) {
-            return;
-        }
+        if (!Array.isArray(names)) return;
+
+        const matched = names.some(name =>
+            myNames.has(normalizeName(name))
+        );
+
+        if (!matched) return;
 
         const parts = key.split('::');
 
         if (parts.length !== 2) return;
 
         const dept = normalizeDeptKey(parts[0]);
-        const className = parts[1];
+        const className = String(parts[1] || '').trim();
+
+        if (!dept || !className) return;
 
         allowed.add(dept + '::' + className);
+
     });
 
-    return Array.from(allowed);
+    return [...allowed];
 }
 
 // ★ শিক্ষক এই জামাত দেখতে পারবে কি?
@@ -40941,10 +40984,29 @@ function showApp() {
     setTimeout(() => {
         startStudentsRealtimeListener();
     }, 1200);
-    // ★★★ এখানে নতুন কোডটি বসান ★★★
+
+    // পুরোনো Cleanup
     setTimeout(() => {
         cleanupOldHomeworkAndSuggestions();
     }, 5000);
+
+    // ========================================================
+    // ADMIN LIVE NOTIFICATION চালু
+    // ========================================================
+
+    if (currentUserData?.role === 'admin') {
+
+        setTimeout(() => {
+
+            if (
+                typeof window.startAdminInboxNotifications === 'function'
+            ) {
+                window.startAdminInboxNotifications();
+            }
+
+        }, 800);
+
+    }
 }
 
 // ★★★ showApp() ফাংশনে একবার কল করুন ★★★
@@ -41287,6 +41349,15 @@ window.seedConfigToFirestore = async function() {
         };
 
         const ref = doc(window.fbDB, CONFIG_DOC_PATH, CONFIG_DOC_ID);
+        const existingConfig = await getDoc(ref);
+
+        if (existingConfig.exists()) {
+            showToast(
+                '⚠️ কনফিগ আগে থেকেই আছে। পুনরায় Seed করা বন্ধ করা হয়েছে।',
+                'warn'
+            );
+            return;
+        }
         await setDoc(ref, payload);
         showToast('✅ Firestore-এ কনফিগ সেভ হয়েছে', 'success');
         console.log('✅ Config seeded to Firestore');
@@ -41488,7 +41559,10 @@ window.DEFAULT_ADMISSION_FORM_CONFIG = {
 function applyConfig(data) {
     configData = data;
     window.configData = data;
-    
+    // সর্বশেষ লোড করা অ্যাসাইনমেন্টের নিরাপদ Snapshot
+    window._teacherAssignmentBaseline = JSON.parse(
+        JSON.stringify(data.assignments || {})
+    );    
     // Global config variables আপডেট
     if (data.terms) {
         // পুরনো TERM_CONFIG মুছে নতুন দিয়ে replace
@@ -41775,20 +41849,205 @@ window.deleteDepartment = async function(idx) {
     populateClassFilters();
 };
 
+// ============================================================
+// নিরাপদ CONFIG SAVE
+// পুরোনো কনফিগ দিয়ে নতুন শিক্ষক অ্যাসাইনমেন্ট মুছে যাওয়া রোধ
+// ============================================================
+
+window.saveConfigWithAssignmentMerge = async function() {
+
+    const {
+        doc,
+        runTransaction,
+        serverTimestamp
+    } = window.fbFuncs;
+
+    if (typeof runTransaction !== 'function') {
+        throw new Error('Firebase Transaction পাওয়া যায়নি।');
+    }
+
+    const ref = doc(
+        window.fbDB,
+        'config',
+        'main'
+    );
+
+    // বর্তমান ট্যাবের কনফিগ
+    const localConfig = {
+        ...(configData || {})
+    };
+
+    const localAssignments = localConfig.assignments || {};
+
+    // সর্বশেষ লোড করা অ্যাসাইনমেন্টের Snapshot
+    const baseline = JSON.parse(
+        JSON.stringify(
+            window._teacherAssignmentBaseline || {}
+        )
+    );
+
+    let committedConfig = null;
+
+    await runTransaction(window.fbDB, async transaction => {
+
+        // Firestore থেকে সর্বশেষ ডাটা
+        const snap = await transaction.get(ref);
+
+        const latest = snap.exists()
+            ? snap.data()
+            : {};
+
+        const latestAssignments = JSON.parse(
+            JSON.stringify(latest.assignments || {})
+        );
+
+        // Snapshot এবং বর্তমান ডাটায় থাকা সব Key
+        const allKeys = new Set([
+            ...Object.keys(baseline),
+            ...Object.keys(localAssignments)
+        ]);
+
+        allKeys.forEach(key => {
+
+            const baseValue = baseline[key];
+            const localValue = localAssignments[key];
+
+            // Assignment-এর ভেতরে শিক্ষক নামের Array
+            if (
+                Array.isArray(baseValue) ||
+                Array.isArray(localValue)
+            ) {
+
+                const baseSet = new Set(
+                    Array.isArray(baseValue) ? baseValue : []
+                );
+
+                const localSet = new Set(
+                    Array.isArray(localValue) ? localValue : []
+                );
+
+                // স্থানীয়ভাবে যাদের বাদ দেওয়া হয়েছে
+                const removed = [...baseSet].filter(
+                    name => !localSet.has(name)
+                );
+
+                // স্থানীয়ভাবে নতুন যাদের যোগ করা হয়েছে
+                const added = [...localSet].filter(
+                    name => !baseSet.has(name)
+                );
+
+                // এই Key-তে স্থানীয় কোনো পরিবর্তন নেই
+                if (
+                    removed.length === 0 &&
+                    added.length === 0
+                ) {
+                    return;
+                }
+
+                // Firestore-এর সর্বশেষ তালিকা থেকে শুরু
+                const finalSet = new Set(
+                    Array.isArray(latestAssignments[key])
+                        ? latestAssignments[key]
+                        : []
+                );
+
+                // শুধু স্থানীয়ভাবে বাদ দেওয়া শিক্ষক বাদ
+                removed.forEach(name => {
+                    finalSet.delete(name);
+                });
+
+                // শুধু স্থানীয়ভাবে যোগ করা শিক্ষক যোগ
+                added.forEach(name => {
+                    finalSet.add(name);
+                });
+
+                if (finalSet.size > 0) {
+                    latestAssignments[key] = [...finalSet];
+                } else {
+                    delete latestAssignments[key];
+                }
+
+            } else {
+
+                // Array নয় এমন Assignment Value
+                const baseText =
+                    Object.prototype.hasOwnProperty.call(
+                        baseline, key
+                    )
+                    ? JSON.stringify(baseValue)
+                    : '__MISSING__';
+
+                const localText =
+                    Object.prototype.hasOwnProperty.call(
+                        localAssignments, key
+                    )
+                    ? JSON.stringify(localValue)
+                    : '__MISSING__';
+
+                if (baseText === localText) return;
+
+                if (
+                    Object.prototype.hasOwnProperty.call(
+                        localAssignments, key
+                    )
+                ) {
+                    latestAssignments[key] = localValue;
+                } else {
+                    delete latestAssignments[key];
+                }
+            }
+
+        });
+
+        // সর্বশেষ ডাটা + বর্তমান পরিবর্তন
+        committedConfig = {
+            ...latest,
+            ...localConfig,
+            assignments: latestAssignments,
+            updatedBy: currentUser?.uid || 'unknown'
+        };
+
+        transaction.set(ref, {
+            ...committedConfig,
+            updatedAt: serverTimestamp()
+        });
+
+    });
+
+    if (!committedConfig) {
+        throw new Error('কনফিগ সেভ করা যায়নি।');
+    }
+
+    // সফল সেভের পর সর্বশেষ কনফিগ প্রয়োগ
+    applyConfig(committedConfig);
+
+    // Cache আপডেট
+    localStorage.setItem(
+        'madrasa_config_cache_v3',
+        JSON.stringify(committedConfig)
+    );
+
+    console.log(
+        '✅ নিরাপদ কনফিগ সেভ হয়েছে। শিক্ষক দায়িত্ব:',
+        committedConfig.assignments
+    );
+
+    return committedConfig;
+};
+
 window.saveAdminConfig = async function() {
     let configWriteSucceeded = false;
 
     try {
-        const { doc, setDoc, serverTimestamp, collection, getDocs, updateDoc } = window.fbFuncs;
-        const ref = doc(window.fbDB, CONFIG_DOC_PATH, CONFIG_DOC_ID);
-        await setDoc(ref, { ...configData, updatedAt: serverTimestamp(), updatedBy: currentUser?.uid || 'unknown' });
-        configWriteSucceeded = true;
-        
-        // Cache আপডেট
-        localStorage.setItem('madrasa_config_cache_v3', JSON.stringify(configData));
-        
-        // Local variables আপডেট
-        applyConfig(configData);
+        const {
+            doc,
+            collection,
+            getDocs,
+            updateDoc
+        } = window.fbFuncs;
+
+        // নিরাপদ Transaction-ভিত্তিক সেভ
+        await window.saveConfigWithAssignmentMerge();
         
         showToast('✅ সেভ হয়েছে', 'success');
 
@@ -42509,13 +42768,9 @@ window.saveAdminPeriods = async function() {
             rows: rows
         };
         
-        // ★ Firestore-এ সেভ
-        const { doc, setDoc, serverTimestamp, getDoc } = window.fbFuncs;
-        const ref = doc(window.fbDB, CONFIG_DOC_PATH, CONFIG_DOC_ID);
-        await setDoc(ref, { ...configData, updatedAt: serverTimestamp(), updatedBy: currentUser?.uid || 'unknown' });
-        
-        // ★ Local cache আপডেট
-        localStorage.setItem('madrasa_config_cache_v3', JSON.stringify(configData));
+        // সর্বশেষ অ্যাসাইনমেন্ট অক্ষত রেখে রুটিন পিরিয়ড সেভ
+        await window.saveConfigWithAssignmentMerge();
+        configWriteSucceeded = true;
         
         showToast(`✅ ${rows.length}টি ঘণ্টা সেভ হয়েছে`, 'success');
         
@@ -43623,8 +43878,43 @@ window.renderAdminAssign = function() {
     const assignedTeachers = assignments[classKey] || [];
 
     // সব শিক্ষক (এই বিভাগের)
-    const deptName = getDeptNameByKey(adminAssignDept);
-    const deptTeachers = (configData?.teachers || []).filter(t => t.dept === deptName);
+
+    // বিভাগভেদে নামের পার্থক্য দূর করে একই Key তৈরি
+    const normalizeAssignmentDept = value => {
+
+        const cleaned = String(value || '')
+            .normalize('NFC')
+            .replace(/\([^)]*\)/g, ' ')
+            .replace(/বিভাগ\s*$/u, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+
+        return normalizeDeptKey(cleaned);
+    };
+
+    // বর্তমানে নির্বাচিত বিভাগের Key
+    const selectedDeptKey =
+        normalizeAssignmentDept(adminAssignDept);
+
+    // একই বিভাগের সব শিক্ষক খুঁজে বের করা
+    const deptTeachers = (configData?.teachers || []).filter(t => {
+
+        const teacherDeptKey =
+            normalizeAssignmentDept(t?.dept);
+
+        return teacherDeptKey === selectedDeptKey;
+
+    });
+
+    console.log('দায়িত্বশীল নির্বাচনের বিভাগ:', {
+        selectedDept: adminAssignDept,
+        normalizedKey: selectedDeptKey,
+        teacherCount: deptTeachers.length,
+        teachers: deptTeachers.map(t => ({
+            name: t.name,
+            dept: t.dept
+        }))
+    });
 
     let teacherCheckboxes = '';
     if (deptTeachers.length === 0) {
@@ -61855,19 +62145,33 @@ window.saveAdmFormConfig = async function() {
 
         const { doc, setDoc, serverTimestamp, getDoc } = window.fbFuncs;
         
-        await setDoc(doc(window.fbDB, 'config', CONFIG_DOC_ID), {
-            ...configData,
-            admissionFormConfig: configData.admissionFormConfig,
-            updatedAt: serverTimestamp()
-        }, { merge: true });
-        
+        await setDoc(
+            doc(window.fbDB, 'config', CONFIG_DOC_ID),
+            {
+                admissionFormConfig: configData.admissionFormConfig,
+                updatedAt: serverTimestamp(),
+                updatedBy: currentUser?.uid || 'admin'
+            },
+            { merge: true }
+        );
+                
         localStorage.setItem('madrasa_config_cache_v3', JSON.stringify(configData));
         showToast('✅ সেভ হয়েছে', 'success');
         
         // ★ রিফ্রেশ
         const snap = await getDoc(doc(window.fbDB, 'config', CONFIG_DOC_ID));
-        if (snap.exists()) configData = snap.data();
+        if (snap.exists()) {
 
+            // Firestore-এর সর্বশেষ কনফিগ অ্যাপে প্রয়োগ
+            applyConfig(snap.data());
+
+            // আপডেট হওয়া কনফিগ লোকাল ক্যাশে সংরক্ষণ
+            localStorage.setItem(
+                'madrasa_config_cache_v3',
+                JSON.stringify(configData)
+            );
+
+        }
         renderAdminAdmission();
     } catch (err) {
         console.error(err);
@@ -62064,12 +62368,15 @@ window.removeInchargeFromStep = async function(stepKey, teacherName) {
         // ★ ২. Firestore-এ সেভ করি (merge: true — শুধু বদলানো ফিল্ড আপডেট হবে)
         const { doc, setDoc, serverTimestamp } = window.fbFuncs;
         
-        await setDoc(doc(window.fbDB, 'config', CONFIG_DOC_ID), {
-            ...configData,
-            admissionFormConfig: configData.admissionFormConfig,
-            updatedAt: serverTimestamp(),
-            updatedBy: currentUser?.uid || 'admin'
-        }, { merge: true });
+        await setDoc(
+            doc(window.fbDB, 'config', CONFIG_DOC_ID),
+            {
+                admissionFormConfig: configData.admissionFormConfig,
+                updatedAt: serverTimestamp(),
+                updatedBy: currentUser?.uid || 'admin'
+            },
+            { merge: true }
+        );
         
         // ★ ৩. লোকাল ক্যাশ আপডেট
         localStorage.setItem('madrasa_config_cache_v3', JSON.stringify(configData));
@@ -64265,6 +64572,9 @@ window.openTeacherEntryNotification = async function(index) {
 
             item._read = true;
 
+            // এই সেশনেও পঠিত হিসেবে সংরক্ষণ
+            window._teacherEntryLiveState?.sessionRead.add(item.key);
+
         } catch (error) {
             console.error('নোটিফিকেশন পড়ার তথ্য সেভ হয়নি:', error);
             showToast(
@@ -64278,22 +64588,812 @@ window.openTeacherEntryNotification = async function(index) {
 };
 
 
-// শিক্ষক পোর্টালে প্রবেশের সময় চালু হবে
-window.showTeacherEntryNotifications = async function() {
-    window.showTeacherEntryNotificationModal(true);
 
-    try {
-        await window.loadTeacherEntryNotifications();
+// ============================================================
+// TEACHER LIVE NOTIFICATION SYSTEM
+// শিক্ষক পোর্টালে Real-time নোটিফিকেশন
+// ============================================================
 
-        window._teacherEntryOpenKey = null;
-        window.showTeacherEntryNotificationModal();
+window._teacherEntryLiveState = {
+    uid: '',
+    teacherName: '',
+    unsubs: [],
+    rows: {},
+    ready: new Set(),
+    errors: {},
+    readSet: new Set(),
+    sessionRead: new Set(),
+    lastSignature: null,
+    starting: false
+};
 
-    } catch (error) {
-        console.error('Teacher entry notification error:', error);
+
+// ============================================================
+// Listener বন্ধ
+// ============================================================
+
+window.stopTeacherEntryNotificationListeners = function() {
+
+    const state = window._teacherEntryLiveState;
+
+    state.unsubs.forEach(unsub => {
+        try {
+            unsub();
+        } catch (e) {}
+    });
+
+    state.uid = '';
+    state.teacherName = '';
+    state.unsubs = [];
+    state.rows = {};
+    state.ready = new Set();
+    state.errors = {};
+    state.readSet = new Set();
+    state.sessionRead = new Set();
+    state.lastSignature = null;
+    state.starting = false;
+};
+
+
+// ============================================================
+// লাইভ নোটিফিকেশন তৈরি
+// ============================================================
+
+window.buildTeacherLiveNotifications = function() {
+
+    const state = window._teacherEntryLiveState;
+
+    const teacherName = state.teacherName;
+
+    const items = [];
+    const addedKeys = new Set();
+
+    const getRows = key => state.rows[key] || [];
+
+    // তারিখ
+    const getDate = data => {
+
+        const value =
+            data.createdAt ||
+            data.updatedAt ||
+            data.date;
+
+        if (value?.seconds) {
+            return new Date(
+                value.seconds * 1000
+            ).toLocaleString('bn-BD');
+        }
+
+        if (value?.toDate) {
+            return value.toDate().toLocaleString('bn-BD');
+        }
+
+        return value ? String(value) : '';
+    };
+
+    // সাজানোর জন্য সময়
+    const getTime = data => {
+
+        const value =
+            data.createdAt ||
+            data.updatedAt;
+
+        if (value?.seconds) {
+            return value.seconds * 1000;
+        }
+
+        if (value?.toDate) {
+            return value.toDate().getTime();
+        }
+
+        const parsed = Date.parse(
+            data.date || ''
+        );
+
+        return Number.isNaN(parsed) ? 0 : parsed;
+    };
+
+    // নোটিফিকেশন যোগ
+    const addItem = (
+        type,
+        id,
+        title,
+        message,
+        data,
+        extra = ''
+    ) => {
+
+        const key = type + '_' + id;
+
+        // আগে পঠিত হলে পুনরায় দেখাবে না
+        if (state.readSet.has(key)) return;
+
+        // ডুপ্লিকেট বন্ধ
+        if (addedKeys.has(key)) return;
+
+        addedKeys.add(key);
+
+        items.push({
+            key,
+            type,
+            id,
+            title: title || 'নতুন বার্তা',
+            message: message || '',
+            date: getDate(data),
+            time: getTime(data),
+            extra,
+
+            // এই সেশনে পড়া হলে পঠিত দেখাবে
+            _read: state.sessionRead.has(key)
+        });
+    };
+
+
+    // ========================================================
+    // ১. নোটিশ
+    // ========================================================
+
+    getRows('notices').forEach(n => {
+
+        const audience = n.audience || 'both';
+
+        if (
+            audience === 'both' ||
+            audience === 'teachers'
+        ) {
+
+            addItem(
+                'notice',
+                n.id,
+                n.title || 'নতুন নোটিশ',
+                n.body || '',
+                n
+            );
+
+        }
+    });
+
+
+    // ========================================================
+    // ২. প্রশাসনের পাঠানো রিপোর্ট
+    // ========================================================
+
+    const reportMap = new Map();
+
+    [
+        ...getRows('teacherReportsNew'),
+        ...getRows('teacherReportsOld')
+    ].forEach(r => reportMap.set(r.id, r));
+
+    [...reportMap.values()].forEach(r => {
+
+        const names = Array.isArray(r.recipientNames)
+            ? r.recipientNames.map(x => String(x).trim())
+            : [];
+
+        const oldName = String(
+            r.recipientName || ''
+        ).trim();
+
+        const isRecipient =
+            names.includes(teacherName) ||
+            oldName === teacherName;
+
+        if (
+            r.direction === 'toTeacher' &&
+            isRecipient
+        ) {
+
+            addItem(
+                'teacherReport',
+                r.id,
+                r.title || 'প্রশাসনের রিপোর্ট',
+                r.message || '',
+                r,
+                r.deadlineDays
+                    ? 'জবাব দেওয়ার সময়সীমা: ' +
+                        r.deadlineDays + ' দিন'
+                    : ''
+            );
+
+        }
+    });
+
+
+    // ========================================================
+    // ৩. অভিভাবকের পাঠানো রিপোর্ট
+    // ========================================================
+
+    getRows('guardianReports').forEach(r => {
+
+        const recipients = Array.isArray(
+            r.recipientTeacherNames
+        )
+            ? r.recipientTeacherNames
+            : [];
+
+        const isRecipient = recipients.some(name =>
+            String(name).trim() === teacherName
+        );
+
+        if (!isRecipient) return;
+
+        addItem(
+            'guardianReport',
+            r.id,
+            r.title || 'অভিভাবকের রিপোর্ট',
+            r.message || '',
+            r,
+            'শিক্ষার্থী: ' +
+                (r.studentName || '---') +
+                ' | শ্রেণি: ' +
+                (r.className || '---')
+        );
+
+    });
+
+
+    // ========================================================
+    // ৪. অভিযোগ ও পরামর্শ
+    // ========================================================
+
+    getRows('complaints').forEach(c => {
+
+        if (!c.dept || !c.className) return;
+
+        let assignedTeachers = [];
+
+        if (
+            typeof getAssignedTeachersForClass === 'function'
+        ) {
+
+            try {
+
+                assignedTeachers =
+                    getAssignedTeachersForClass(
+                        c.dept,
+                        c.className
+                    ) || [];
+
+            } catch (error) {
+
+                console.warn(
+                    'অভিযোগের দায়িত্বপ্রাপ্ত শিক্ষক যাচাই:',
+                    error
+                );
+
+            }
+        }
+
+        const isMyClass = assignedTeachers.some(name =>
+            String(name).trim() === teacherName
+        );
+
+        if (!isMyClass) return;
+
+        addItem(
+            'complaint',
+            c.id,
+            c.type === 'suggestion'
+                ? 'নতুন পরামর্শ'
+                : 'নতুন অভিযোগ',
+            c.message || '',
+            c,
+            'শিক্ষার্থী: ' +
+                (c.studentName || '---') +
+                ' | শ্রেণি: ' +
+                (c.className || '---')
+        );
+
+    });
+
+
+    // ========================================================
+    // ৫. গার্ডিয়ানের ছুটির আবেদন
+    // ========================================================
+
+    getRows('leaveApplications').forEach(a => {
+
+        if (
+            String(a.classTeacher || '').trim() !== teacherName
+        ) {
+            return;
+        }
+
+        addItem(
+            'leaveApplication',
+            a.id,
+            'নতুন ছুটির আবেদন',
+            a.reason ||
+                a.message ||
+                'ছুটির আবেদন জমা হয়েছে।',
+            a,
+            'শিক্ষার্থী: ' +
+                (a.studentName || '---') +
+                ' | শ্রেণি: ' +
+                (a.className || '---')
+        );
+
+    });
+
+
+    // নতুন বার্তা আগে
+    items.sort((a, b) => b.time - a.time);
+
+    return items;
+};
+
+
+// ============================================================
+// লাইভ ডাটা পরিবর্তন হলে নোটিফিকেশন আপডেট
+// ============================================================
+
+window.refreshTeacherLiveNotifications = function() {
+
+    const state = window._teacherEntryLiveState;
+
+    const requiredSources = [
+        'notices',
+        'teacherReportsNew',
+        'teacherReportsOld',
+        'guardianReports',
+        'complaints',
+        'leaveApplications'
+    ];
+
+    // প্রাথমিক সব ডাটা আসা পর্যন্ত অপেক্ষা
+    const allReady = requiredSources.every(
+        key => state.ready.has(key)
+    );
+
+    if (!allReady) return;
+
+    const items =
+        window.buildTeacherLiveNotifications();
+
+    const errors = Object.keys(state.errors);
+
+    // সব Listener ব্যর্থ হলে
+    if (
+        errors.length === requiredSources.length &&
+        !items.length
+    ) {
+
+        window._teacherEntryNotifications = [];
 
         window.showTeacherEntryNotificationModal(
             false,
-            error.message || 'অজানা সমস্যা'
+            'Firebase থেকে নোটিফিকেশন লোড করা যায়নি। ইন্টারনেট ও Firebase Rules পরীক্ষা করুন।'
+        );
+
+        return;
+    }
+
+    window._teacherEntryNotifications = items;
+
+    // নতুন বা পরিবর্তিত নোটিফিকেশন শনাক্ত
+    const signature = JSON.stringify(
+        items.map(item => ({
+            key: item.key,
+            title: item.title,
+            message: item.message,
+            date: item.date,
+            read: item._read
+        }))
+    );
+
+    if (signature === state.lastSignature) {
+        return;
+    }
+
+    state.lastSignature = signature;
+
+    // প্রথমবার এন্ট্রি
+    if (!state.hasRendered) {
+        window._teacherEntryOpenKey = null;
+        state.hasRendered = true;
+    }
+
+    // নতুন বার্তা এলে সঙ্গে সঙ্গে মডাল আপডেট
+    window.showTeacherEntryNotificationModal();
+};
+
+
+// ============================================================
+// REAL-TIME FIRESTORE LISTENER START
+// ============================================================
+
+window.startTeacherEntryNotificationListeners = async function() {
+
+    const state = window._teacherEntryLiveState;
+
+    const userData =
+        window.currentUserData ||
+        (
+            typeof currentUserData !== 'undefined'
+                ? currentUserData
+                : null
+        );
+
+    if (!userData || userData.role !== 'teacher') {
+        console.warn('শিক্ষকের তথ্য পাওয়া যায়নি।');
+        return;
+    }
+
+    window.currentUserData = userData;
+
+    const expectedUid = String(userData.uid || '').trim();
+
+    let authUser =
+        window.fbAuth?.currentUser ||
+        window.currentUser ||
+        currentUser ||
+        null;
+
+    // Firebase Auth প্রস্তুত হওয়া পর্যন্ত অপেক্ষা
+    let authAttempts = 0;
+
+    while (authAttempts < 50) {
+
+        authUser =
+            window.fbAuth?.currentUser ||
+            window.currentUser ||
+            currentUser ||
+            null;
+
+        if (
+            authUser?.uid &&
+            (
+                !expectedUid ||
+                authUser.uid === expectedUid
+            )
+        ) {
+            break;
+        }
+
+        await new Promise(resolve =>
+            setTimeout(resolve, 200)
+        );
+
+        authAttempts++;
+    }
+
+    if (!authUser?.uid) {
+        throw new Error(
+            'Firebase Auth প্রস্তুত হয়নি। আবার লগইন করুন।'
+        );
+    }
+
+    if (
+        expectedUid &&
+        authUser.uid !== expectedUid
+    ) {
+        throw new Error(
+            'শিক্ষক সেশন এবং Firebase অ্যাকাউন্টের UID মিলছে না।'
+        );
+    }
+
+    currentUser = authUser;
+    window.currentUser = authUser;
+    window.currentUserData = userData;
+
+
+    // একই শিক্ষকের Listener আগে থেকেই চালু থাকলে
+    if (
+        state.uid === authUser.uid &&
+        (
+            state.unsubs.length > 0 ||
+            state.starting
+        )
+    ) {
+        return;
+    }
+
+    window.stopTeacherEntryNotificationListeners();
+
+    state.uid = authUser.uid;
+    state.starting = true;
+
+    try {
+
+        // Firebase প্রস্তুত হওয়ার অপেক্ষা
+        let attempts = 0;
+
+        while (
+            (
+                !window.fbFuncs ||
+                !window.fbFuncs.onSnapshot
+            ) &&
+            attempts < 30
+        ) {
+
+            await new Promise(resolve =>
+                setTimeout(resolve, 200)
+            );
+
+            attempts++;
+        }
+
+        if (!window.fbFuncs?.onSnapshot) {
+            throw new Error(
+                'Firebase onSnapshot প্রস্তুত হয়নি।'
+            );
+        }
+
+        const teacherName = String(
+            await window.getTeacherReportIdentity() || ''
+        ).trim();
+
+        if (!teacherName) {
+            throw new Error('শিক্ষকের নাম পাওয়া যায়নি।');
+        }
+
+        state.teacherName = teacherName;
+
+        const {
+            collection,
+            doc,
+            getDoc,
+            query,
+            where,
+            onSnapshot
+        } = window.fbFuncs;
+
+        const db = window.fbDB;
+
+        // ----------------------------------------------------
+        // আগে পড়া নোটিফিকেশনের তালিকা
+        // ----------------------------------------------------
+
+        const readRef = doc(
+            db,
+            'teacherNotificationReads',
+            authUser.uid
+        );
+
+        const readSnap = await getDoc(readRef);
+
+        const readIds = readSnap.exists()
+            ? readSnap.data().readIds || []
+            : [];
+
+        state.readSet = new Set(
+            Array.isArray(readIds) ? readIds : []
+        );
+
+        state.sessionRead = new Set();
+
+        // প্রাথমিক ডাটা আসা পর্যন্ত Loading মডাল থাকবে
+        window.showTeacherEntryNotificationModal(true);
+
+        // ----------------------------------------------------
+        // Listener Helper
+        // ----------------------------------------------------
+
+        const attach = function(sourceName, ref) {
+
+            try {
+
+                const unsubscribe = onSnapshot(
+                    ref,
+
+                    snapshot => {
+
+                        state.rows[sourceName] =
+                            snapshot.docs.map(d => ({
+                                id: d.id,
+                                ...d.data()
+                            }));
+
+                        state.ready.add(sourceName);
+
+                        delete state.errors[sourceName];
+
+                        window.refreshTeacherLiveNotifications();
+
+                    },
+
+                    error => {
+
+                        console.error(
+                            'Teacher live notification error:',
+                            sourceName,
+                            error
+                        );
+
+                        state.rows[sourceName] = [];
+                        state.ready.add(sourceName);
+                        state.errors[sourceName] = error;
+
+                        window.refreshTeacherLiveNotifications();
+
+                    }
+                );
+
+                state.unsubs.push(unsubscribe);
+
+            } catch (error) {
+
+                console.error(
+                    'Listener তৈরি করা যায়নি:',
+                    sourceName,
+                    error
+                );
+
+                state.rows[sourceName] = [];
+                state.ready.add(sourceName);
+                state.errors[sourceName] = error;
+
+                window.refreshTeacherLiveNotifications();
+            }
+        };
+
+
+        // ----------------------------------------------------
+        // ১. নোটিশ
+        // ----------------------------------------------------
+
+        attach(
+            'notices',
+            collection(db, 'notices')
+        );
+
+
+        // ----------------------------------------------------
+        // ২. প্রশাসনের নতুন রিপোর্ট
+        // ----------------------------------------------------
+
+        attach(
+            'teacherReportsNew',
+            query(
+                collection(db, 'teacherReports'),
+                where('direction', '==', 'toTeacher'),
+                where(
+                    'recipientNames',
+                    'array-contains',
+                    teacherName
+                )
+            )
+        );
+
+
+        // ----------------------------------------------------
+        // ৩. পুরোনো রিপোর্ট
+        // ----------------------------------------------------
+
+        attach(
+            'teacherReportsOld',
+            query(
+                collection(db, 'teacherReports'),
+                where('direction', '==', 'toTeacher'),
+                where(
+                    'recipientName',
+                    '==',
+                    teacherName
+                )
+            )
+        );
+
+
+        // ----------------------------------------------------
+        // ৪. অভিভাবকের রিপোর্ট
+        // ----------------------------------------------------
+
+        attach(
+            'guardianReports',
+            query(
+                collection(db, 'guardianReports'),
+                where(
+                    'recipientTeacherNames',
+                    'array-contains',
+                    teacherName
+                )
+            )
+        );
+
+
+        // ----------------------------------------------------
+        // ৫. অভিযোগ ও পরামর্শ
+        // ----------------------------------------------------
+
+        attach(
+            'complaints',
+            collection(db, 'complaints')
+        );
+
+
+        // ----------------------------------------------------
+        // ৬. গার্ডিয়ানের ছুটির আবেদন
+        // ----------------------------------------------------
+
+        attach(
+            'leaveApplications',
+            collection(db, 'leaveApplications')
+        );
+
+
+        state.starting = false;
+
+        console.log(
+            '✅ Teacher live notification listeners চালু হয়েছে।'
+        );
+
+    } catch (error) {
+
+        state.starting = false;
+
+        console.error(
+            'Teacher live notification start failed:',
+            error
+        );
+
+        window.showTeacherEntryNotificationModal(
+            false,
+            error.message || 'নোটিফিকেশন চালু করা যায়নি।'
+        );
+
+        throw error;
+    }
+};
+
+
+// ============================================================
+// শিক্ষক পোর্টালে নোটিফিকেশন চালু
+// ============================================================
+window.showTeacherEntryNotifications = async function() {
+
+    const userData =
+        window.currentUserData ||
+        (
+            typeof currentUserData !== 'undefined'
+                ? currentUserData
+                : null
+        );
+
+    if (!userData || userData.role !== 'teacher') {
+
+        console.warn(
+            'Teacher notification: শিক্ষক অ্যাকাউন্ট শনাক্ত হয়নি।'
+        );
+
+        return;
+    }
+
+    // Cached session-এর ডাটা নিশ্চিত করা
+    window.currentUserData = userData;
+
+    const state = window._teacherEntryLiveState;
+
+    // Listener আগে থেকে চালু থাকলে পুনরায় চালাবেন না
+    if (
+        state.uid &&
+        state.uid === (
+            window.fbAuth?.currentUser?.uid ||
+            window.currentUser?.uid
+        ) &&
+        state.unsubs.length > 0
+    ) {
+        window.refreshTeacherLiveNotifications();
+        return;
+    }
+
+    // Loading দেখানো
+    window.showTeacherEntryNotificationModal(true);
+
+    try {
+
+        await window.startTeacherEntryNotificationListeners();
+
+    } catch (error) {
+
+        console.error(
+            'Teacher live notification startup failed:',
+            error
+        );
+
+        window.showTeacherEntryNotificationModal(
+            false,
+            error.message || 'নোটিফিকেশন চালু করা যায়নি।'
         );
     }
 };
@@ -64302,6 +65402,12 @@ window.showTeacherEntryNotifications = async function() {
 // ★★★ শিক্ষক পোর্টাল (Teacher Portal) ★★★
 // ═══════════════════════════════════════════════════════════════
 window.showTeacherPortal = function() {
+    // Cached session-এর তথ্য window-তে প্রকাশ
+    window.currentUserData = currentUserData;
+
+    if (currentUser) {
+        window.currentUser = currentUser;
+    }
     // ★★★ নিশ্চিত করি currentUser ফায়ারবেস থেকে সঠিকভাবে লোড হয়েছে ★★★
     if (!currentUser && window.fbAuth && window.fbAuth.currentUser) {
         currentUser = window.fbAuth.currentUser;
@@ -68709,6 +69815,9 @@ window.logoutTeacher = async function() {
         // শিক্ষকের ব্যবহার সেশন শেষ
         await window.endTeacherUsageSession('logout');
 
+        // শিক্ষক নোটিফিকেশনের সব Live Listener বন্ধ
+        window.stopTeacherEntryNotificationListeners?.();
+        
         // Firebase থেকে লগআউট
         await window.fbAuth.signOut();
         console.log('✅ Firebase Auth logged out');
@@ -94181,88 +95290,325 @@ window.deleteTeacherReport = async function(id, view) {
    TEACHER PORTAL REPORT
 ========================================================= */
 window.renderTeacherPortalMyReports = async function(root) {
+
     root.innerHTML = `
-        <div class="p-6 text-center text-slate-500">
-            রিপোর্ট ও বার্তা লোড হচ্ছে...
+        <div class="text-center p-6 text-slate-500">
+            আপনার পাঠানো রিপোর্ট লোড হচ্ছে...
         </div>
     `;
 
     try {
-        const teacherName = await window.getTeacherReportIdentity();
 
-        if (!teacherName) {
-            throw new Error('শিক্ষকের পরিচয় পাওয়া যায়নি।');
+        const teacherName = String(
+            await window.getTeacherReportIdentity() || ''
+        ).trim();
+
+        const authUser =
+            window.fbAuth?.currentUser ||
+            window.currentUser ||
+            currentUser;
+
+        const teacherUid = authUser?.uid || '';
+
+        if (!teacherName || !teacherUid) {
+            throw new Error(
+                'শিক্ষকের পরিচয় পাওয়া যায়নি।'
+            );
         }
 
-        const { collection, getDocs, query, where } = window.fbFuncs;
+        const {
+            collection,
+            getDocs,
+            query,
+            where
+        } = window.fbFuncs;
 
-        const q = query(
-            collection(window.fbDB, 'adminMessages'),
-            where('_type', '==', 'student_dues_reminder_teacher')
+        const reportsRef = collection(
+            window.fbDB,
+            'teacherReports'
         );
 
-        const snap = await getDocs(q);
-        const messages = [];
+        // নতুন রিপোর্ট UID দিয়ে এবং পুরোনো রিপোর্ট নাম দিয়ে
+        const reportQueries = [
 
-        snap.forEach(d => {
-            const data = d.data();
+            query(
+                reportsRef,
+                where('direction', '==', 'fromTeacher'),
+                where('teacherUid', '==', teacherUid)
+            ),
 
-            if (
-                Array.isArray(data.recipients) &&
-                data.recipients.some(r =>
-                    r.teacherName === teacherName
-                )
-            ) {
-                messages.push(data);
+            query(
+                reportsRef,
+                where('direction', '==', 'fromTeacher'),
+                where('teacherName', '==', teacherName)
+            )
+
+        ];
+
+        const results = await Promise.allSettled(
+            reportQueries.map(q => getDocs(q))
+        );
+
+        const reportMap = new Map();
+
+        const errors = [];
+
+        results.forEach(result => {
+
+            if (result.status === 'fulfilled') {
+
+                result.value.forEach(d => {
+
+                    const data = d.data();
+
+                    // নিজের রিপোর্টই শুধু গ্রহণ
+                    if (
+                        data.direction !== 'fromTeacher' ||
+                        (
+                            data.teacherUid !== teacherUid &&
+                            String(data.teacherName || '').trim() !== teacherName
+                        )
+                    ) {
+                        return;
+                    }
+
+                    reportMap.set(d.id, {
+                        id: d.id,
+                        ...data
+                    });
+                });
+
+            } else {
+
+                errors.push(result.reason);
+
+                console.warn(
+                    'নিজের রিপোর্ট কুয়েরি ব্যর্থ:',
+                    result.reason
+                );
             }
         });
 
-        messages.sort((a, b) =>
-            (b.createdAt?.seconds || 0) -
-            (a.createdAt?.seconds || 0)
+        // দুটি কুয়েরিই ব্যর্থ হলে
+        if (
+            results.every(r => r.status === 'rejected')
+        ) {
+            throw new Error(
+                'নিজের রিপোর্ট পড়ার অনুমতি পাওয়া যায়নি। Firebase Rules Publish হয়েছে কি না দেখুন।'
+            );
+        }
+
+        const reports = [...reportMap.values()];
+
+        // সর্বশেষ রিপোর্ট আগে
+        reports.sort((a, b) => {
+
+            const getTime = r => {
+
+                if (r.createdAt?.seconds) {
+                    return r.createdAt.seconds * 1000;
+                }
+
+                const parsed = Date.parse(r.date || '');
+
+                return Number.isNaN(parsed) ? 0 : parsed;
+            };
+
+            return getTime(b) - getTime(a);
+        });
+
+        const statusInfo = status => {
+
+            if (status === 'replied') {
+                return {
+                    text: 'উত্তর দেওয়া হয়েছে',
+                    color: 'bg-emerald-100 text-emerald-700'
+                };
+            }
+
+            if (status === 'pending') {
+                return {
+                    text: 'উত্তরের অপেক্ষায়',
+                    color: 'bg-amber-100 text-amber-700'
+                };
+            }
+
+            return {
+                text: status || 'জমা হয়েছে',
+                color: 'bg-sky-100 text-sky-700'
+            };
+        };
+
+        root.innerHTML = `
+
+            <div class="space-y-4">
+
+                <div class="bg-teal-50 border border-teal-200 rounded-xl p-4">
+
+                    <h3 class="font-bold text-teal-900">
+                        <i class="fa-solid fa-paper-plane"></i>
+                        আমার পাঠানো রিপোর্ট ও প্রশাসনের উত্তর
+                    </h3>
+
+                    <p class="text-xs text-teal-700 mt-1">
+                        মোট রিপোর্ট: ${reports.length}টি
+                    </p>
+
+                </div>
+
+                ${errors.length ? `
+                    <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-800">
+                        কিছু পুরোনো রিপোর্ট লোড করা যায়নি।
+                    </div>
+                ` : ''}
+
+                ${reports.length ? reports.map(r => {
+
+                    const status = statusInfo(r.status);
+
+                    return `
+
+                        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+
+                            <!-- রিপোর্টের শিরোনাম -->
+                            <div class="flex justify-between items-start gap-2">
+
+                                <div class="min-w-0">
+
+                                    <h4 class="text-sm font-bold text-slate-800">
+                                        ${escapeHtml(r.title || 'রিপোর্ট')}
+                                    </h4>
+
+                                    <p class="text-[11px] text-slate-500 mt-1">
+                                        তারিখ: ${escapeHtml(r.date || '')}
+                                    </p>
+
+                                </div>
+
+                                <span class="text-[10px] font-bold rounded-full px-2 py-1 whitespace-nowrap ${status.color}">
+                                    ${status.text}
+                                </span>
+
+                            </div>
+
+                            <!-- নিজের পাঠানো রিপোর্ট -->
+                            <div class="bg-slate-50 border rounded-lg p-3 mt-3">
+
+                                <p class="text-xs font-bold text-slate-600 mb-2">
+                                    আপনার পাঠানো রিপোর্ট
+                                </p>
+
+                                <p class="text-sm text-slate-700 whitespace-pre-wrap break-words">
+                                    ${escapeHtml(r.message || '')}
+                                </p>
+
+                            </div>
+
+                            <!-- অ্যাডমিনের উত্তর -->
+                            ${r.adminReply ? `
+
+                                <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-3 mt-3">
+
+                                    <div class="flex items-center gap-2 mb-2">
+
+                                        <i class="fa-solid fa-reply-all text-emerald-700"></i>
+
+                                        <strong class="text-xs text-emerald-800">
+                                            প্রশাসনের উত্তর
+                                        </strong>
+
+                                    </div>
+
+                                    <p class="text-sm text-slate-800 whitespace-pre-wrap break-words">
+                                        ${escapeHtml(r.adminReply)}
+                                    </p>
+
+                                    <div class="border-t border-emerald-200 mt-3 pt-2">
+
+                                        <p class="text-[11px] text-slate-600">
+                                            উত্তর দিয়েছেন:
+                                            ${escapeHtml(r.repliedBy || 'প্রশাসন')}
+                                        </p>
+
+                                        ${r.repliedAt?.seconds ? `
+                                            <p class="text-[10px] text-slate-500 mt-1">
+                                                ${new Date(
+                                                    r.repliedAt.seconds * 1000
+                                                ).toLocaleString('bn-BD')}
+                                            </p>
+                                        ` : ''}
+
+                                    </div>
+
+                                </div>
+
+                            ` : `
+
+                                <div class="mt-3 bg-amber-50 border border-amber-200 rounded-lg p-3">
+
+                                    <p class="text-xs text-amber-800">
+
+                                        <i class="fa-regular fa-clock"></i>
+
+                                        প্রশাসনের উত্তর এখনো পাওয়া যায়নি।
+
+                                    </p>
+
+                                </div>
+
+                            `}
+
+                        </div>
+
+                    `;
+
+                }).join('') : `
+
+                    <div class="bg-white border rounded-xl p-8 text-center">
+
+                        <i class="fa-regular fa-folder-open text-3xl text-slate-300"></i>
+
+                        <p class="text-sm text-slate-500 mt-3">
+                            আপনি এখনো কোনো রিপোর্ট পাঠাননি।
+                        </p>
+
+                        <button
+                            onclick="switchTeacherPortalReportView('send')"
+                            class="mt-4 px-4 py-2.5 bg-emerald-600 text-white rounded-lg text-xs font-bold">
+
+                            <i class="fa-solid fa-paper-plane"></i>
+                            নতুন রিপোর্ট পাঠান
+
+                        </button>
+
+                    </div>
+
+                `}
+
+            </div>
+
+        `;
+
+    } catch (err) {
+
+        console.error(
+            'Teacher own reports loading failed:',
+            err
         );
 
         root.innerHTML = `
-            <div class="space-y-3">
-                <h3 class="font-bold text-slate-800">
-                    প্রতিষ্ঠানের বার্তা
-                </h3>
-                <div id="tp-dues-messages" class="space-y-3"></div>
+            <div class="bg-white border border-red-200 rounded-xl p-5">
+
+                <p class="text-sm font-bold text-red-600">
+                    নিজের রিপোর্ট লোড করা যায়নি
+                </p>
+
+                <p class="text-xs text-slate-600 mt-2">
+                    ${escapeHtml(err.message || 'অজানা সমস্যা')}
+                </p>
+
             </div>
         `;
-
-        const list = root.querySelector('#tp-dues-messages');
-
-        if (!messages.length) {
-            list.innerHTML = `
-                <div class="bg-white border rounded-xl p-6
-                            text-center text-slate-500">
-                    কোনো বার্তা নেই।
-                </div>
-            `;
-            return;
-        }
-
-        messages.forEach(m => {
-            const card = document.createElement('div');
-            card.className = 'bg-white border rounded-xl p-4';
-
-            const heading = document.createElement('h4');
-            heading.className = 'font-bold text-amber-700';
-            heading.textContent = 'ছাত্রদের বাকি তথ্য';
-
-            const body = document.createElement('p');
-            body.className =
-                'text-sm text-slate-700 whitespace-pre-wrap mt-3';
-            body.textContent = m.message || '';
-
-            card.append(heading, body);
-            list.appendChild(card);
-        });
-
-    } catch (err) {
-        console.error('Teacher my reports:', err);
-        root.textContent = 'বার্তা লোড করা যায়নি: ' + err.message;
     }
 };
 
@@ -94473,47 +95819,113 @@ function renderTeacherPortalSendForm(root) {
     `;
 }
 
+
 window.submitTeacherPortalReport = async function() {
-    const date = document.getElementById('tps-date').value;
-    const title = document.getElementById('tps-title').value;
-    const message = document.getElementById('tps-message').value.trim();
 
-    const teacherName =
-        window.currentUserData?.teacherName ||
-        window.currentUserData?.name || '';
+    const date =
+        document.getElementById('tps-date')?.value || '';
 
-    if (!date || !message) {
-        return showToast('তারিখ ও রিপোর্টের বিস্তারিত লিখুন', 'warn');
-    }
+    const title =
+        document.getElementById('tps-title')?.value || '';
+
+    const message =
+        document.getElementById('tps-message')?.value.trim() || '';
 
     const btn = document.getElementById('tps-submit');
-    btn.disabled = true;
+
+    if (!date || !message) {
+        return showToast(
+            'তারিখ ও রিপোর্টের বিস্তারিত লিখুন',
+            'warn'
+        );
+    }
+
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = 'পাঠানো হচ্ছে...';
+    }
 
     try {
-        const { collection, addDoc, serverTimestamp } = window.fbFuncs;
 
-        await addDoc(collection(window.fbDB, 'teacherReports'), {
-            direction: 'fromTeacher',
-            teacherUid: (window.fbAuth?.currentUser || window.currentUser)?.uid || '',
-            teacherName,
-            title,
-            message,
-            date,
-            status: 'pending',
-            createdAt: serverTimestamp()
-        });
+        // প্রকৃত শিক্ষক পরিচয় সংগ্রহ
+        const teacherName = String(
+            await window.getTeacherReportIdentity() || ''
+        ).trim();
 
-        showToast('রিপোর্ট প্রশাসনের কাছে পাঠানো হয়েছে', 'success');
+        const authUser =
+            window.fbAuth?.currentUser ||
+            window.currentUser ||
+            currentUser;
 
-        renderTeacherPortalSendForm(document.getElementById('tp-report-content'));
+        const teacherUid = authUser?.uid || '';
+
+        if (!teacherName || !teacherUid) {
+            throw new Error(
+                'শিক্ষকের নাম অথবা UID পাওয়া যায়নি।'
+            );
+        }
+
+        const {
+            collection,
+            addDoc,
+            serverTimestamp
+        } = window.fbFuncs;
+
+        // একটি রিপোর্ট একটি ডকুমেন্টে সেভ
+        const reportRef = await addDoc(
+            collection(window.fbDB, 'teacherReports'),
+            {
+                direction: 'fromTeacher',
+
+                teacherUid: teacherUid,
+                teacherName: teacherName,
+
+                title: title,
+                message: message,
+                date: date,
+
+                status: 'pending',
+
+                createdAt: serverTimestamp()
+            }
+        );
+
+        console.log(
+            'Teacher report saved:',
+            reportRef.id
+        );
+
+        showToast(
+            'রিপোর্ট সফলভাবে পাঠানো হয়েছে। আমার রিপোর্টে দেখুন।',
+            'success'
+        );
+
+        // পাঠানোর পর নিজের রিপোর্ট ও উত্তর দেখাবে
+        await window.switchTeacherPortalReportView('mine');
 
     } catch (err) {
-        showToast('রিপোর্ট পাঠানো ব্যর্থ: ' + err.message, 'error');
+
+        console.error(
+            'Teacher report submission failed:',
+            err
+        );
+
+        showToast(
+            'রিপোর্ট পাঠানো যায়নি: ' + err.message,
+            'error'
+        );
+
     } finally {
-        btn.disabled = false;
+
+        const currentBtn = document.getElementById('tps-submit');
+
+        if (currentBtn) {
+            currentBtn.disabled = false;
+            currentBtn.innerHTML =
+                '<i class="fa-solid fa-paper-plane"></i> রিপোর্ট পাঠান';
+        }
     }
 };
-
 
 window.renderTeacherPortalReceived = async function(root) {
 
@@ -100497,5 +101909,914 @@ window.renderAllTeachersDirectory = async function(container) {
 }
 
 </style>
+
+<script>
+// ============================================================
+// ADMIN LIVE INBOX NOTIFICATION SYSTEM
+// নতুন বার্তা, আবেদন, অভিযোগ ও সুপারিশের লাইভ নোটিফিকেশন
+// ============================================================
+
+(function () {
+
+    // --------------------------------------------------------
+    // Constants
+    // --------------------------------------------------------
+
+    const ROOT_ID = 'admin-live-inbox-root';
+    const STORAGE_PREFIX = 'aljamiah_admin_inbox_seen_v1_';
+
+    // --------------------------------------------------------
+    // State
+    // --------------------------------------------------------
+
+    const state = {
+        uid: '',
+        unsubs: [],
+        sources: {},
+        seen: new Set(),
+        items: []
+    };
+
+    // ========================================================
+    // SECTION 1: UTILS
+    // ========================================================
+
+    const Utils = {
+
+        safe(value) {
+            return String(value ?? '').replace(
+                /[&<>"']/g,
+                ch => ({
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    '"': '&quot;',
+                    "'": '&#39;'
+                })[ch]
+            );
+        }
+
+    };
+
+    // ========================================================
+    // SECTION 2: TIME
+    // ========================================================
+
+    const Time = {
+
+        getNotificationTime(data) {
+
+            const fields = [
+                data.recommendedAt,
+                data.requestedAt,
+                data.createdAt,
+                data.updatedAt
+            ];
+
+            for (const value of fields) {
+
+                if (value?.seconds) {
+                    return value.seconds * 1000;
+                }
+
+                if (value?.toDate) {
+                    return value.toDate().getTime();
+                }
+
+                if (typeof value === 'string') {
+                    const parsed = Date.parse(value);
+
+                    if (!Number.isNaN(parsed)) {
+                        return parsed;
+                    }
+                }
+            }
+
+            return 0;
+        },
+
+        getDateText(time) {
+
+            return time
+                ? new Date(time).toLocaleString('bn-BD')
+                : '';
+        }
+
+    };
+
+    // ========================================================
+    // SECTION 3: STORAGE (Seen state)
+    // ========================================================
+
+    const Storage = {
+
+        saveSeen() {
+
+            if (!state.uid) return;
+
+            try {
+
+                const values = [...state.seen].slice(-2000);
+
+                localStorage.setItem(
+                    STORAGE_PREFIX + state.uid,
+                    JSON.stringify(values)
+                );
+
+            } catch (error) {
+                console.warn('Admin notification read state:', error);
+            }
+        },
+
+        loadSeen(uid) {
+
+            try {
+
+                const values = JSON.parse(
+                    localStorage.getItem(STORAGE_PREFIX + uid) || '[]'
+                );
+
+                return new Set(
+                    Array.isArray(values) ? values : []
+                );
+
+            } catch (error) {
+                return new Set();
+            }
+        }
+
+    };
+
+    // ========================================================
+    // SECTION 4: NOTIFICATION FACTORY
+    // ========================================================
+
+    const NotificationFactory = {
+
+        make(
+            key,
+            type,
+            title,
+            message,
+            data,
+            target,
+            icon,
+            color
+        ) {
+
+            const time = Time.getNotificationTime(data);
+
+            return {
+                key,
+                type,
+                title,
+                message,
+                target,
+                icon,
+                color,
+                time,
+                date: Time.getDateText(time)
+            };
+        },
+
+        // প্রতিটি Collection-এর ডাটা থেকে নোটিফিকেশন তৈরি
+        makeItems(sourceName, id, data) {
+
+            const items = [];
+
+            // ১. ছুটির আবেদন ও শিক্ষকের সুপারিশ
+            if (sourceName === 'leaveApplications') {
+
+                if (data.status === 'recommended') {
+
+                    items.push(
+                        NotificationFactory.make(
+                            'leave_recommended_' + id,
+                            'ছুটির সুপারিশ',
+                            'শিক্ষক ছুটির সুপারিশ করেছেন',
+                            (data.studentName || 'শিক্ষার্থী') +
+                            ' | ' +
+                            (data.className || '') +
+                            ' | সুপারিশকারী: ' +
+                            (data.recommendedBy || 'শ্রেণি শিক্ষক') +
+                            ' | মন্তব্য: ' +
+                            (data.teacherComment || ''),
+                            data,
+                            'leave',
+                            'fa-thumbs-up',
+                            'blue'
+                        )
+                    );
+
+                } else if (
+                    data.status === 'pending' &&
+                    (
+                        data.createdBy === 'guardian' ||
+                        data.submittedFrom === 'guardian_portal' ||
+                        data.guardianName
+                    )
+                ) {
+
+                    items.push(
+                        NotificationFactory.make(
+                            'leave_application_' + id,
+                            'ছুটির আবেদন',
+                            'নতুন ছুটির আবেদন এসেছে',
+                            (data.studentName || 'শিক্ষার্থী') +
+                            ' | ' +
+                            (data.className || '') +
+                            ' | ধরন: ' +
+                            (data.type || '') +
+                            ' | কারণ: ' +
+                            (data.reason || ''),
+                            data,
+                            'leave',
+                            'fa-calendar-xmark',
+                            'amber'
+                        )
+                    );
+                }
+            }
+
+            // ২. শিক্ষক কর্তৃক প্রশাসনের কাছে পাঠানো পরামর্শ/অভিযোগ
+            if (
+                sourceName === 'teacherReports' &&
+                data.direction === 'fromTeacher' &&
+                data.status === 'pending'
+            ) {
+
+                items.push(
+                    NotificationFactory.make(
+                        'teacher_report_' + id,
+                        'শিক্ষকের বার্তা',
+                        'শিক্ষকের নতুন ' + (data.title || 'রিপোর্ট'),
+                        'শিক্ষক: ' +
+                        (data.teacherName || 'অজ্ঞাত') +
+                        ' | ' +
+                        (data.message || ''),
+                        data,
+                        'teacherReports',
+                        'fa-chalkboard-user',
+                        'sky'
+                    )
+                );
+            }
+
+            // ৩. অভিভাবকের অভিযোগ ও পরামর্শ
+            if (
+                sourceName === 'complaints' &&
+                data.status === 'pending'
+            ) {
+
+                const isSuggestion =
+                    data.type === 'suggestion';
+
+                items.push(
+                    NotificationFactory.make(
+                        'guardian_complaint_' + id,
+                        isSuggestion
+                            ? 'অভিভাবকের পরামর্শ'
+                            : 'অভিভাবকের অভিযোগ',
+
+                        isSuggestion
+                            ? 'নতুন অভিভাবক পরামর্শ এসেছে'
+                            : 'নতুন অভিভাবক অভিযোগ এসেছে',
+
+                        (data.guardianName || 'অভিভাবক') +
+                        ' | শিক্ষার্থী: ' +
+                        (data.studentName || '---') +
+                        ' | ' +
+                        (data.message || ''),
+
+                        data,
+                        'complaints',
+                        isSuggestion
+                            ? 'fa-lightbulb'
+                            : 'fa-triangle-exclamation',
+                        'orange'
+                    )
+                );
+            }
+
+            // ৪. অভিভাবকের পাঠানো শিক্ষার্থী রিপোর্ট
+            if (
+                sourceName === 'guardianReports' &&
+                (
+                    data.status === 'pending' ||
+                    !data.status
+                )
+            ) {
+
+                items.push(
+                    NotificationFactory.make(
+                        'guardian_report_' + id,
+                        'গার্ডিয়ানের রিপোর্ট',
+                        data.title || 'নতুন গার্ডিয়ান রিপোর্ট',
+
+                        'শিক্ষার্থী: ' +
+                        (data.studentName || '---') +
+                        ' | শ্রেণি: ' +
+                        (data.className || '---') +
+                        ' | ' +
+                        (data.message || ''),
+
+                        data,
+                        'studentReports',
+                        'fa-user-graduate',
+                        'violet'
+                    )
+                );
+            }
+
+            // ৫. শিক্ষকের সিলেবাস এডিট অনুরোধ
+            if (
+                sourceName === 'editRequests' &&
+                data.status === 'pending'
+            ) {
+
+                items.push(
+                    NotificationFactory.make(
+                        'edit_request_' + id,
+                        'শিক্ষকের এডিট অনুরোধ',
+                        'নতুন সিলেবাস এডিট অনুরোধ',
+
+                        'শিক্ষক: ' +
+                        (data.teacherName || data.requestedByName || '') +
+                        ' | জামাত: ' +
+                        (data.className || '') +
+                        ' | কিতাব: ' +
+                        (data.bookName || ''),
+
+                        data,
+                        'editRequests',
+                        'fa-pen-to-square',
+                        'amber'
+                    )
+                );
+            }
+
+            // ৬. নতুন শিক্ষক লগইন অনুমোদনের অনুরোধ
+            if (
+                sourceName === 'pendingUsers' &&
+                data.role === 'pending'
+            ) {
+
+                items.push(
+                    NotificationFactory.make(
+                        'pending_user_' + id,
+                        'শিক্ষক অনুমোদন',
+                        'নতুন শিক্ষক লগইন অনুমোদনের আবেদন',
+
+                        'নাম: ' +
+                        (data.name || data.teacherName || '---') +
+                        ' | কার্ড নম্বর: ' +
+                        (data.cardNumber || '---'),
+
+                        data,
+                        'approvals',
+                        'fa-user-clock',
+                        'rose'
+                    )
+                );
+            }
+
+            return items;
+        }
+
+    };
+
+    // ========================================================
+    // SECTION 5: REGISTRY (items rebuild)
+    // ========================================================
+
+    const Registry = {
+
+        rebuildItems() {
+
+            const all = [];
+
+            Object.values(state.sources).forEach(list => {
+                all.push(...list);
+            });
+
+            const unique = new Map();
+
+            all.forEach(item => {
+                unique.set(item.key, item);
+            });
+
+            state.items = [...unique.values()].sort(
+                (a, b) => b.time - a.time
+            );
+
+            UI.render();
+        }
+
+    };
+
+    // ========================================================
+    // SECTION 6: UI
+    // ========================================================
+
+    const UI = {
+
+        getRoot() {
+
+            let root = document.getElementById(ROOT_ID);
+
+            if (!root) {
+                root = document.createElement('div');
+                root.id = ROOT_ID;
+                document.body.appendChild(root);
+            }
+
+            return root;
+        },
+
+        render() {
+
+            const unread = state.items.filter(
+                item => !state.seen.has(item.key)
+            );
+
+            let root = document.getElementById(ROOT_ID);
+
+            if (!unread.length) {
+
+                root?.remove();
+
+                return;
+            }
+
+            root = UI.getRoot();
+
+            const colorMap = {
+                blue: 'bg-blue-100 text-blue-700',
+                amber: 'bg-amber-100 text-amber-800',
+                sky: 'bg-sky-100 text-sky-700',
+                orange: 'bg-orange-100 text-orange-800',
+                violet: 'bg-violet-100 text-violet-700',
+                rose: 'bg-rose-100 text-rose-700'
+            };
+
+            root.innerHTML = `
+
+                <div class="fixed inset-0 z-[10050] bg-slate-950/65
+                            flex items-center justify-center p-3 sm:p-5">
+
+                    <div class="bg-white rounded-2xl shadow-2xl
+                                w-full max-w-2xl max-h-[90vh]
+                                overflow-hidden flex flex-col">
+
+                        <!-- Header -->
+                        <div class="bg-gradient-to-r from-emerald-900 to-emerald-700
+                                    text-white p-4 sm:p-5 flex-shrink-0">
+
+                            <div class="flex items-center gap-3">
+
+                                <div class="w-11 h-11 bg-white/15
+                                            rounded-xl flex items-center justify-center">
+
+                                    <i class="fa-solid fa-bell text-xl"></i>
+
+                                </div>
+
+                                <div class="flex-1 min-w-0">
+
+                                    <h2 class="font-bold text-base sm:text-lg">
+                                        প্রশাসনিক নোটিফিকেশন
+                                    </h2>
+
+                                    <p class="text-xs text-emerald-100 mt-1">
+                                        আপনার ${unread.length}টি অপঠিত বার্তা রয়েছে।
+                                        প্রতিটি বার্তা দেখে সংশ্লিষ্ট পেজে প্রবেশ করুন।
+                                    </p>
+
+                                </div>
+
+                                <span class="bg-red-500 text-white
+                                             rounded-full min-w-8 h-8 px-2
+                                             flex items-center justify-center
+                                             text-sm font-bold">
+
+                                    ${unread.length}
+
+                                </span>
+
+                            </div>
+
+                        </div>
+
+                        <!-- Notification List -->
+                        <div class="p-3 sm:p-4 overflow-y-auto flex-1
+                                    space-y-3 bg-slate-50">
+
+                            ${unread.map(item => `
+
+                                <div class="bg-white border border-slate-200
+                                            rounded-xl p-3 sm:p-4 shadow-sm">
+
+                                    <div class="flex gap-3 items-start">
+
+                                        <div class="w-10 h-10 rounded-xl
+                                                    flex items-center justify-center
+                                                    flex-shrink-0
+                                                    ${colorMap[item.color] || 'bg-slate-100 text-slate-700'}">
+
+                                            <i class="fa-solid ${item.icon}"></i>
+
+                                        </div>
+
+                                        <div class="flex-1 min-w-0">
+
+                                            <div class="flex items-center
+                                                        justify-between gap-2 flex-wrap">
+
+                                                <h3 class="font-bold text-sm
+                                                           text-slate-800">
+
+                                                    ${Utils.safe(item.title)}
+
+                                                </h3>
+
+                                                <span class="text-[10px]
+                                                             bg-red-100 text-red-700
+                                                             rounded-full px-2 py-1
+                                                             font-bold">
+
+                                                    অপঠিত
+
+                                                </span>
+
+                                            </div>
+
+                                            <p class="text-xs text-slate-600
+                                                      mt-2 whitespace-pre-wrap
+                                                      break-words leading-relaxed">
+
+                                                ${Utils.safe(item.message)}
+
+                                            </p>
+
+                                            <p class="text-[10px] text-slate-400 mt-2">
+
+                                                ${Utils.safe(item.date)}
+
+                                            </p>
+
+                                            <button
+                                                type="button"
+                                                onclick="window.openAdminInboxNotification('${encodeURIComponent(item.key)}')"
+                                                class="mt-3 w-full sm:w-auto
+                                                       px-4 py-2.5
+                                                       bg-emerald-700 hover:bg-emerald-800
+                                                       text-white rounded-lg
+                                                       text-xs font-bold
+                                                       flex items-center justify-center gap-2">
+
+                                                <i class="fa-solid fa-arrow-up-right-from-square"></i>
+
+                                                দেখা হয়েছে — সংশ্লিষ্ট পেজ খুলুন
+
+                                            </button>
+
+                                        </div>
+
+                                    </div>
+
+                                </div>
+
+                            `).join('')}
+
+                        </div>
+
+                        <div class="px-4 py-3 bg-white border-t
+                                    text-center flex-shrink-0">
+
+                            <p class="text-[11px] text-slate-500">
+
+                                কোনো নোটিফিকেশন নিজে থেকে মুছে যাবে না।
+                                সংশ্লিষ্ট পেজ খুলে দেখলেই সেটি Seen হবে।
+
+                            </p>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            `;
+        }
+
+    };
+
+    // ========================================================
+    // SECTION 7: NAVIGATION
+    // ========================================================
+
+    const Navigation = {
+
+        async navigateToTarget(target) {
+
+            try {
+
+                if (target === 'leave') {
+
+                    window.switchTab('guardian');
+
+                    setTimeout(() => {
+                        window.openGuardianPage('leave-management');
+                    }, 250);
+
+                    return;
+                }
+
+                if (target === 'complaints') {
+
+                    window.switchTab('guardian');
+
+                    setTimeout(() => {
+                        window.openGuardianPage('complaint');
+                    }, 250);
+
+                    return;
+                }
+
+                if (target === 'teacherReports') {
+
+                    window.switchTab('report');
+
+                    await window.openReportModule('teacher');
+
+                    await window.switchTeacherReportAdminView('incoming');
+
+                    return;
+                }
+
+                if (target === 'studentReports') {
+
+                    window.switchTab('report');
+
+                    await window.openReportModule('student');
+
+                    await window.switchStudentReportAdminView('guardian');
+
+                    return;
+                }
+
+                if (target === 'editRequests') {
+
+                    window.switchTab('admin');
+
+                    setTimeout(() => {
+                        window.openAdminPage('edit-requests');
+                    }, 250);
+
+                    return;
+                }
+
+                if (target === 'approvals') {
+
+                    window.switchTab('admin');
+
+                    setTimeout(() => {
+                        window.openAdminPage('approvals');
+                    }, 250);
+
+                    return;
+                }
+
+            } catch (error) {
+
+                console.error(
+                    'Admin notification navigation error:',
+                    error
+                );
+
+                showToast(
+                    'সংশ্লিষ্ট পেজ খোলা যায়নি: ' + error.message,
+                    'error'
+                );
+            }
+        },
+
+        async openNotification(encodedKey) {
+
+            const key = decodeURIComponent(encodedKey);
+
+            const item = state.items.find(
+                x => x.key === key
+            );
+
+            if (!item || state.seen.has(key)) return;
+
+            // Seen হিসেবে সংরক্ষণ
+            state.seen.add(key);
+
+            Storage.saveSeen();
+
+            // তালিকা আপডেট
+            UI.render();
+
+            // সংশ্লিষ্ট পেজ খুলুন
+            await Navigation.navigateToTarget(item.target);
+        }
+
+    };
+
+    // ========================================================
+    // SECTION 8: LISTENERS (Firestore real-time)
+    // ========================================================
+
+    const Listeners = {
+
+        stop() {
+
+            state.unsubs.forEach(unsub => {
+                try {
+                    unsub();
+                } catch (e) {}
+            });
+
+            state.unsubs = [];
+            state.sources = {};
+            state.items = [];
+
+            document.getElementById(ROOT_ID)?.remove();
+        },
+
+        start() {
+
+            const user =
+                window.fbAuth?.currentUser ||
+                window.currentUser;
+
+            const userData =
+                window.currentUserData ||
+                currentUserData;
+
+            if (
+                !user?.uid ||
+                userData?.role !== 'admin'
+            ) {
+                return;
+            }
+
+            // একই অ্যাডমিনের Listener আগে থেকে চালু থাকলে
+            // পুনরায় চালাবেন না
+            if (
+                state.uid === user.uid &&
+                state.unsubs.length > 0
+            ) {
+                return;
+            }
+
+            Listeners.stop();
+
+            state.uid = user.uid;
+            state.seen = Storage.loadSeen(user.uid);
+
+            const {
+                collection,
+                query,
+                where,
+                onSnapshot
+            } = window.fbFuncs;
+
+            if (!onSnapshot) {
+                console.error('Firestore onSnapshot পাওয়া যায়নি।');
+                return;
+            }
+
+            const db = window.fbDB;
+
+            // একেকটি কালেকশনের Listener আলাদা
+            function attach(sourceName, ref) {
+
+                const unsubscribe = onSnapshot(
+                    ref,
+
+                    snapshot => {
+
+                        const list = [];
+
+                        snapshot.forEach(docSnap => {
+
+                            const data = docSnap.data() || {};
+
+                            const generated = NotificationFactory.makeItems(
+                                sourceName,
+                                docSnap.id,
+                                data
+                            );
+
+                            list.push(...generated);
+
+                        });
+
+                        state.sources[sourceName] = list;
+
+                        Registry.rebuildItems();
+
+                    },
+
+                    error => {
+
+                        console.error(
+                            'Admin notification listener failed:',
+                            sourceName,
+                            error
+                        );
+
+                    }
+                );
+
+                state.unsubs.push(unsubscribe);
+            }
+
+            // ১. অভিভাবকের ছুটির আবেদন ও শিক্ষকের সুপারিশ
+            attach(
+                'leaveApplications',
+                query(
+                    collection(db, 'leaveApplications'),
+                    where('status', 'in', [
+                        'pending',
+                        'recommended'
+                    ])
+                )
+            );
+
+            // ২. অভিভাবকের অভিযোগ / পরামর্শ
+            attach(
+                'complaints',
+                query(
+                    collection(db, 'complaints'),
+                    where('status', '==', 'pending')
+                )
+            );
+
+            // ৩. অভিভাবকের শিক্ষার্থী রিপোর্ট
+            attach(
+                'guardianReports',
+                query(
+                    collection(db, 'guardianReports'),
+                    where('status', '==', 'pending')
+                )
+            );
+
+            // ৪. শিক্ষকের প্রেরিত পরামর্শ / অভিযোগ
+            attach(
+                'teacherReports',
+                query(
+                    collection(db, 'teacherReports'),
+                    where('direction', '==', 'fromTeacher')
+                )
+            );
+
+            // ৫. শিক্ষকদের সিলেবাস এডিট অনুরোধ
+            attach(
+                'editRequests',
+                query(
+                    collection(db, 'editRequests'),
+                    where('status', '==', 'pending')
+                )
+            );
+
+            // ৬. নতুন শিক্ষক অনুমোদন
+            attach(
+                'pendingUsers',
+                query(
+                    collection(db, 'users'),
+                    where('role', '==', 'pending')
+                )
+            );
+
+            console.log(
+                '✅ Admin live inbox notifications চালু হয়েছে।'
+            );
+        }
+
+    };
+
+    // ========================================================
+    // SECTION 9: PUBLIC API
+    // ========================================================
+
+    window.openAdminInboxNotification = function(encodedKey) {
+        return Navigation.openNotification(encodedKey);
+    };
+
+    window.stopAdminInboxNotifications = function() {
+        Listeners.stop();
+    };
+
+    window.startAdminInboxNotifications = function() {
+        Listeners.start();
+    };
+
+})();
+</script>
+
 </body>
 </html>
