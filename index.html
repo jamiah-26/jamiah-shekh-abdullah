@@ -49024,24 +49024,23 @@ window.viewStudentMarksheet = function(studentId) {
     document.addEventListener('keydown', escHandler);
 };
 
-// ═══════════════════ একক মার্কশীট প্রিন্ট ═══════════════════
+
+// ================================================
+// ব্যক্তিগত মার্কশীট — Print ও PDF একই Auto Fit
+// ================================================
 window.printSingleMarksheet = function(student, lang) {
+
     if (!student) {
         showToast('❌ ছাত্র পাওয়া যায়নি', 'error');
         return;
     }
 
-    const marksheetHTML = buildMarksheetHTML(student, { lang: lang });
-    const L = MARKSHEET_LANG[lang];
+    const marksheetHTML = buildMarksheetHTML(student, {
+        lang: lang
+    });
 
-    const printWin = window.open('', '_blank');
-    if (!printWin) {
-        showToast('⚠️ Popup ব্লক হয়েছে — ব্রাউজারে allow করুন', 'warn');
-        return;
-    }
-
-    printWin.document.write(buildMarksheetPrintWindow(marksheetHTML, student, lang));
-    printWin.document.close();
+    // একই প্রিন্ট ইঞ্জিন ব্যবহার
+    window.printMarksheetClean(marksheetHTML);
 };
 
 // ═══════════════════ একক মার্কশীট PDF ═══════════════════
@@ -52067,108 +52066,509 @@ window.checkInvalidMark = function(input) {
     }
 };
 
-// ★★★ প্রিন্টের জন্য সম্পূর্ণ আলাদা ও পরিষ্কার উইন্ডো তৈরি করা (লোগো সাইজ ফিক্সসহ) ★★★
+
+// ================================================
+// ব্যক্তিগত মার্কশীট — এক পৃষ্ঠায় A4 Auto Fit Print
+// ================================================
+/* ==================================================
+   ব্যক্তিগত মার্কশীট — A4 One Page Smart Fit
+   Full Width + Full Height + No Clipping
+   + RTL Support + Google Fonts
+================================================== */
+
 window.printMarksheetClean = function(marksheetHTML) {
+
     const printWindow = window.open('', '_blank');
-    
-    const css = `
-        <style>
-            @import url('https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Hind+Siliguri:wght@400;500;600;700&display=swap');
-            
-            * { box-sizing: border-box; }
-            body { margin: 0; padding: 0; background: white; }
-            
+
+    if (!printWindow) {
+        showToast('⚠️ Popup ব্লক হয়েছে', 'warn');
+        return;
+    }
+
+    // মূল অ্যাপের CSS কপি
+    const cssSources = Array.from(
+        document.head.querySelectorAll(
+            'style, link[rel~="stylesheet"]'
+        )
+    ).map(node => {
+
+        if (node.tagName.toLowerCase() === 'style') {
+            return node.outerHTML;
+        }
+
+        return `<link rel="stylesheet" href="${node.href}">`;
+
+    }).join('\n');
+
+    const baseURL = document.baseURI;
+
+    // আরবি মার্কশীট হলে RTL
+    const isArabic = /class=["']marksheet-page["']\s+dir=["']rtl["']/i.test(marksheetHTML);
+
+    const pageDirection = isArabic ? 'rtl' : 'ltr';
+    const pageLang = isArabic ? 'ar' : 'bn';
+
+    const printCSS = `
+
+        @page {
+            size: A4 portrait;
+            margin: 0;
+        }
+
+        * {
+            box-sizing: border-box !important;
+
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+
+        html,
+        body {
+            width: 210mm !important;
+            height: 297mm !important;
+
+            margin: 0 !important;
+            padding: 0 !important;
+
+            background: #fff !important;
+
+            overflow: hidden !important;
+        }
+
+        body {
+            font-family: 'Hind Siliguri', 'Amiri', sans-serif !important;
+        }
+
+        /* A4 পৃষ্ঠার মূল জায়গা */
+
+        #marksheet-print-root {
+            position: relative !important;
+
+            display: block !important;
+
+            width: 210mm !important;
+            height: 297mm !important;
+
+            margin: 0 !important;
+            padding: 0 !important;
+
+            overflow: hidden !important;
+
+            background: #fff !important;
+        }
+
+        /* মূল মার্কশীট */
+
+        .marksheet-page {
+            position: relative !important;
+
+            display: flex !important;
+            flex-direction: column !important;
+
+            justify-content: flex-start !important;
+            align-items: stretch !important;
+
+            width: 204mm !important;
+
+            height: auto !important;
+            min-height: 0 !important;
+            max-height: none !important;
+
+            margin: 0 auto !important;
+
+            padding: 8mm 8mm 10mm !important;
+
+            box-sizing: border-box !important;
+
+            background: #fff !important;
+
+            overflow: visible !important;
+
+            transform: none !important;
+
+            page-break-after: auto !important;
+            break-after: auto !important;
+
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+        }
+
+        /* কোনো অংশ Flex-এর কারণে সংকুচিত হবে না */
+
+        .marksheet-page > *:not([style*="position:absolute"]) {
+            flex: 0 0 auto !important;
+
+            min-width: 0 !important;
+            max-width: 100% !important;
+        }
+
+        /* ------------------------------------------
+           টেবিলের ডান পাশ কাটা বন্ধ
+        ------------------------------------------ */
+
+        .marksheet-page table {
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+
+            box-sizing: border-box !important;
+
+            border-collapse: collapse !important;
+        }
+
+        .marksheet-page .ms-info-table-4col,
+        .marksheet-page .ms-scale-table-4col,
+        .marksheet-page .ms-marks-table {
+            width: 100% !important;
+            max-width: 100% !important;
+
+            table-layout: fixed !important;
+        }
+
+        .marksheet-page th,
+        .marksheet-page td {
+            min-width: 0 !important;
+
+            box-sizing: border-box !important;
+
+            overflow-wrap: anywhere !important;
+        }
+
+        /* নম্বরের টেবিলের ৭টি কলাম */
+
+        .marksheet-page .ms-marks-table th:nth-child(1) {
+            width: 6% !important;
+        }
+
+        .marksheet-page .ms-marks-table th:nth-child(2) {
+            width: 44% !important;
+        }
+
+        .marksheet-page .ms-marks-table th:nth-child(n+3) {
+            width: 10% !important;
+        }
+
+        /* বিষয় ও কিতাবের নাম */
+
+        .marksheet-page .ms-cell-subject {
+            white-space: normal !important;
+            overflow-wrap: anywhere !important;
+            word-break: normal !important;
+        }
+
+        /* ------------------------------------------
+           সারাংশ গ্রিড
+        ------------------------------------------ */
+
+        .marksheet-page .ms-summary-grid {
+            display: grid !important;
+
+            width: 100% !important;
+            max-width: 100% !important;
+
+            grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+        }
+
+        /* ------------------------------------------
+           মন্তব্য ও স্বাক্ষর
+           কোনোভাবেই লুকানো যাবে না
+        ------------------------------------------ */
+
+        .marksheet-page .ms-comments-signatures {
+            display: grid !important;
+
+            width: 100% !important;
+            max-width: 100% !important;
+
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+
+            gap: 12px !important;
+
+            overflow: visible !important;
+        }
+
+        .marksheet-page .ms-signatures {
+            display: flex !important;
+
+            width: 100% !important;
+            max-width: 100% !important;
+
+            justify-content: space-around !important;
+
+            overflow: visible !important;
+        }
+
+        .marksheet-page .ms-sig-box {
+            flex: 1 1 0 !important;
+            min-width: 0 !important;
+        }
+
+        .marksheet-page .ms-footer {
+            display: flex !important;
+
+            width: 100% !important;
+            max-width: 100% !important;
+
+            justify-content: space-between !important;
+        }
+
+        /* ------------------------------------------
+           প্রিন্ট
+        ------------------------------------------ */
+
+        @media print {
+
+            @page {
+                size: A4 portrait;
+                margin: 0;
+            }
+
+            html,
+            body,
+            #marksheet-print-root {
+                width: 210mm !important;
+                height: 297mm !important;
+
+                overflow: hidden !important;
+            }
+
             .marksheet-page {
-                width: 210mm;
-                min-height: 297mm;
-                padding: 8mm;
-                background: #ffffff;
-                font-family: 'Hind Siliguri', 'Amiri', sans-serif;
-                color: #1e293b;
-                direction: rtl;
+                page-break-after: auto !important;
+                break-after: auto !important;
             }
-
-            .ms-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #065f46; padding-bottom: 6px; margin-bottom: 8px; }
-            .ms-header-center { text-align: center; flex: 1; }
-            .ms-madrasa-ar { margin: 0; font-size: 22px; font-weight: bold; color: #064e3b; font-family: 'Amiri', serif; }
-            .ms-madrasa-bn { margin: 0; font-size: 17px; font-weight: bold; color: #065f46; }
-            .ms-address { margin: 0; font-size: 11px; color: #64748b; }
-            
-            /* ★★★ লোগো সাইজ ফিক্স — দানব আকার বন্ধ ★★★ */
-            .ms-header img,
-            .ms-logo,
-            .marksheet-page .ms-header img,
-            .marksheet-page .ms-logo {
-                width: 55px !important;
-                height: 55px !important;
-                max-width: 55px !important;
-                max-height: 55px !important;
-                object-fit: contain !important;
-                border: 2px solid #065f46 !important;
-                border-radius: 50% !important;
-                padding: 2px !important;
-                background: white !important;
-                flex-shrink: 0 !important;
-                display: block !important;
-            }
-            
-            .ms-section-title { background: #065f46; color: #ffffff; font-size: 13px; font-weight: bold; padding: 6px 12px; border-radius: 4px 4px 0 0; margin: 10px 0 0 0; border: 1px solid #065f46; border-bottom: none; }
-            
-            .ms-info-table-4col, .ms-scale-table-4col { width: 100%; border-collapse: collapse; margin-bottom: 12px; table-layout: fixed; border: 1px solid #000 !important; }
-            .ms-info-table-4col td, .ms-scale-table-4col td { border: 1px solid #000 !important; padding: 5px 8px; font-size: 11.5px; vertical-align: middle; }
-            .ms-info-label { background-color: #f1f5f9 !important; font-weight: bold; color: #1e293b; -webkit-print-color-adjust: exact; }
-            .ms-info-value { background-color: #ffffff !important; font-weight: 600; }
-            .ms-scale-table-4col td:nth-child(odd) { background-color: #f1f5f9 !important; font-weight: bold; color: #065f46; -webkit-print-color-adjust: exact; }
-            
-            .ms-marks-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; border: 1px solid #000 !important; }
-            .ms-marks-table th { background-color: #065f46 !important; color: white !important; padding: 6px; border: 1px solid #000 !important; font-size: 11px; -webkit-print-color-adjust: exact; }
-            .ms-marks-table td { padding: 5px 6px; border: 1px solid #000 !important; font-size: 12px; text-align: center; }
-            .ms-row-fail { background-color: #fef2f2 !important; color: #991b1b; -webkit-print-color-adjust: exact; }
-            .ms-row-top { background-color: #fefce8 !important; -webkit-print-color-adjust: exact; }
-            
-            .ms-total-row { background-color: #f1f5f9 !important; font-weight: bold; -webkit-print-color-adjust: exact; }
-            
-            .ms-summary-grid { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; }
-            .ms-summary-box { flex: 1; min-width: 13%; border: 1px solid #cbd5e1 !important; padding: 6px; text-align: center; background-color: #f8fafc !important; -webkit-print-color-adjust: exact; }
-            .ms-summary-label { font-size: 9px; color: #475569; font-weight: bold; margin-bottom: 4px; }
-            .ms-summary-value { font-size: 14px; font-weight: bold; color: #1e293b; }
-
-            .ms-comments-table, .ms-signatures-table { width: 100%; border-collapse: collapse; margin-top: 15px; table-layout: fixed; }
-            .ms-comment-box { border: 1px solid #cbd5e1 !important; padding: 8px; background-color: #f8fafc !important; height: 70px; -webkit-print-color-adjust: exact; }
-            .ms-comment-title { font-size: 11px; font-weight: bold; color: #475569; margin-bottom: 25px; }
-            .ms-comment-line { border-top: 1px solid #000 !important; width: 90%; margin: 0 auto; }
-            
-            .ms-signatures-table td { text-align: center; padding: 0 15px; }
-            .ms-sig-line { border-top: 1px solid #000 !important; width: 80%; margin: 0 auto 5px auto; }
-            .ms-sig-label { font-size: 11px; font-weight: bold; }
-            
-            .ms-footer { display: flex; justify-content: space-between; padding-top: 6px; margin-top: 15px; border-top: 1px solid #065f46 !important; font-size: 9px; color: #065f46; font-weight: bold; }
-
-            @page { size: A4 portrait; margin: 0; }
-            @media print {
-                body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-            }
-        </style>
+        }
     `;
 
+    // লোড হওয়ার পর Auto Fit
+    printWindow.onload = async function() {
+
+        try {
+
+            const doc = printWindow.document;
+
+            // ফন্ট লোড
+            if (doc.fonts) {
+                await doc.fonts.ready;
+            }
+
+            // সব ছবি লোড
+            await Promise.all(
+                Array.from(doc.images).map(img => {
+
+                    if (img.complete) {
+                        return Promise.resolve();
+                    }
+
+                    return new Promise(resolve => {
+                        img.onload = resolve;
+                        img.onerror = resolve;
+                    });
+
+                })
+            );
+
+            await new Promise(resolve =>
+                printWindow.requestAnimationFrame(resolve)
+            );
+
+            const page = doc.querySelector('.marksheet-page');
+
+            if (!page) {
+                throw new Error('মার্কশীট পাওয়া যায়নি');
+            }
+
+            // গুরুত্বপূর্ণ CSS প্রয়োগ
+            const setCSS = (element, property, value) => {
+                element.style.setProperty(
+                    property,
+                    value,
+                    'important'
+                );
+            };
+
+            // প্রাথমিকভাবে স্বাভাবিক উচ্চতায় আনুন
+            setCSS(page, 'position', 'relative');
+            setCSS(page, 'width', '204mm');
+            setCSS(page, 'height', 'auto');
+            setCSS(page, 'min-height', '0');
+            setCSS(page, 'max-height', 'none');
+            setCSS(page, 'margin', '0 auto');
+            setCSS(page, 'overflow', 'visible');
+            setCSS(page, 'transform', 'none');
+            setCSS(page, 'justify-content', 'flex-start');
+
+            // সরাসরি সব অংশের স্বাভাবিক উচ্চতা বজায় রাখা
+            Array.from(page.children).forEach(child => {
+
+                if (
+                    printWindow.getComputedStyle(child).position
+                    !== 'absolute'
+                ) {
+                    setCSS(child, 'flex', '0 0 auto');
+                }
+
+            });
+
+            await new Promise(resolve =>
+                printWindow.requestAnimationFrame(resolve)
+            );
+
+            await new Promise(resolve =>
+                printWindow.requestAnimationFrame(resolve)
+            );
+
+            // =====================================
+            // সম্পূর্ণ মার্কশীটের প্রকৃত মাপ
+            // =====================================
+
+            const MM = 96 / 25.4;
+
+            const availableWidth = 204 * MM;
+            const availableHeight = 291 * MM;
+
+            const naturalWidth = Math.max(
+                page.scrollWidth,
+                page.getBoundingClientRect().width
+            );
+
+            const naturalHeight = Math.max(
+                page.scrollHeight,
+                page.getBoundingClientRect().height
+            );
+
+            // প্রস্থ ও উচ্চতা দুটোই যাচাই
+            let scale = Math.min(
+                1,
+                availableWidth / naturalWidth,
+                availableHeight / naturalHeight
+            );
+
+            // সামান্য নিরাপত্তামূলক জায়গা
+            if (scale < 1) {
+                scale *= 0.99;
+            }
+
+            console.log('Marksheet Natural Height:', naturalHeight);
+            console.log('Marksheet Natural Width:', naturalWidth);
+            console.log('Marksheet Auto Scale:', scale);
+
+            // =====================================
+            // বিষয় বেশি হলে পুরো মার্কশীট স্কেল
+            // =====================================
+
+            if (scale < 0.999) {
+
+                setCSS(page, 'position', 'absolute');
+                setCSS(page, 'left', '3mm');
+                setCSS(page, 'top', '3mm');
+
+                setCSS(page, 'width', '204mm');
+                setCSS(page, 'height', 'auto');
+
+                setCSS(page, 'margin', '0');
+
+                setCSS(page, 'justify-content', 'flex-start');
+
+                setCSS(page, 'transform-origin', 'top center');
+
+                setCSS(page, 'transform', `scale(${scale})`);
+
+            }
+
+            // =====================================
+            // বিষয় কম হলে পুরো পৃষ্ঠা ব্যবহার
+            // =====================================
+
+            else {
+
+                setCSS(page, 'position', 'relative');
+
+                setCSS(page, 'left', 'auto');
+                setCSS(page, 'top', 'auto');
+
+                setCSS(page, 'width', '204mm');
+
+                setCSS(page, 'height', '291mm');
+                setCSS(page, 'min-height', '291mm');
+                setCSS(page, 'max-height', '291mm');
+
+                setCSS(page, 'margin', '3mm auto');
+
+                setCSS(page, 'transform', 'none');
+
+                // ফাঁকা জায়গা সব অংশের মধ্যে ছড়িয়ে দেবে
+                setCSS(page, 'justify-content', 'space-between');
+
+            }
+
+            await new Promise(resolve =>
+                printWindow.requestAnimationFrame(resolve)
+            );
+
+            printWindow.focus();
+
+            // প্রিন্ট
+            setTimeout(() => {
+                printWindow.print();
+            }, 300);
+
+        } catch (error) {
+
+            console.error('Marksheet Print Error:', error);
+
+            showToast(
+                '⚠️ মার্কশীট প্রিন্টে সমস্যা: ' + error.message,
+                'warn'
+            );
+
+            printWindow.print();
+        }
+    };
+
+    // প্রিন্ট উইন্ডো তৈরি
+    printWindow.document.open();
+
     printWindow.document.write(`
-        <html dir="rtl">
+        <!DOCTYPE html>
+        <html lang="${pageLang}" dir="${pageDirection}">
         <head>
-            <title>Print Marksheet</title>
-            ${css}
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+            <base href="${baseURL}">
+
+            <title>ব্যক্তিগত মার্কশীট</title>
+
+            <link rel="preconnect" href="https://fonts.googleapis.com">
+            <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+            <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+            ${cssSources}
+
+            <style>
+                ${printCSS}
+            </style>
         </head>
+
         <body>
-            ${marksheetHTML}
+            <div id="marksheet-print-root">
+                ${marksheetHTML}
+            </div>
         </body>
         </html>
     `);
+
     printWindow.document.close();
-    printWindow.focus();
-    
-    setTimeout(() => {
-        printWindow.print();
-        printWindow.close();
-    }, 800);
+
+    // প্রিন্ট শেষে উইন্ডো বন্ধ
+    printWindow.onafterprint = function() {
+        setTimeout(() => {
+            if (!printWindow.closed) {
+                printWindow.close();
+            }
+        }, 300);
+    };
 };
 
 // ═══════════════════════════════════════════════════════════════
@@ -52498,7 +52898,23 @@ function buildOverviewSummaryTable(dept, rankedStats) {
             <!-- ★ মোট সামারি টেবিল -->
             <div style="padding:14px;background:white;">
                 <div style="overflow-x:auto;">
-                    <table class="w-full text-left border-collapse" style="font-size:11px;min-width:1000px;">
+                    <table class="overview-summary-table text-left border-collapse" style="font-size:14px;min-width:0;">
+                        <colgroup>
+                            <col style="width:4%">
+                            <col style="width:12%">
+                            <col style="width:6%">
+                            <col style="width:6%">
+                            <col style="width:6%">
+                            <col style="width:8%">
+                            <col style="width:8%">
+                            <col style="width:6%">
+                            <col style="width:6%">
+                            <col style="width:6%">
+                            <col style="width:6%">
+                            <col style="width:6%">
+                            <col style="width:9%">
+                            <col style="width:11%">
+                        </colgroup>
                         <thead>
                             <tr style="background:#065f46;color:white;">
                                 <th class="p-2 text-center text-[10px]" rowspan="2">#</th>
@@ -52772,308 +53188,480 @@ window.printOverviewSection = function(dept) {
                 href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
             <style>
+            /* ==========================================
+            এক নজরে ফলাফল — Final Print CSS
+            Duplicate-free | A4 Landscape
+            ========================================== */
 
-                /* ==================================
-                   A4 LANDSCAPE
-                ================================== */
+            /* ------------------------------------------
+            ১. পৃষ্ঠা সেটিংস
+            ------------------------------------------ */
 
-                @page {
-                    size: A4 landscape;
-                    margin: 7mm;
-                }
+            @page {
+                size: A4 landscape;
+                margin: 7mm;
+            }
 
-                * {
-                    box-sizing: border-box !important;
-                    -webkit-print-color-adjust: economy !important;
-                    print-color-adjust: economy !important;
-                }
+            * {
+                box-sizing: border-box !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            html,
+            body {
+                width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+
+                background: #fff !important;
+                color: #111 !important;
+
+                font-family: 'Hind Siliguri', sans-serif !important;
+            }
+
+            /* ------------------------------------------
+            ২. মূল প্রিন্ট এরিয়া
+            ------------------------------------------ */
+
+            #overview-print-area {
+                display: block !important;
+
+                width: 100% !important;
+                max-width: 100% !important;
+
+                margin: 0 !important;
+                padding: 0 !important;
+
+                background: #fff !important;
+                color: #111 !important;
+
+                border: none !important;
+                border-radius: 0 !important;
+                box-shadow: none !important;
+                overflow: visible !important;
+
+                font-family: 'Hind Siliguri', sans-serif !important;
+            }
+
+            #overview-print-area * {
+                box-shadow: none !important;
+                background-image: none !important;
+            }
+
+            /* ------------------------------------------
+            ৩. মাদরাসার হেডার
+            প্রস্থ: ৭৮%
+            ------------------------------------------ */
+
+            #overview-print-area > div:first-child {
+                display: block !important;
+
+                width: 78% !important;
+                max-width: 78% !important;
+
+                margin: 0 auto 4mm !important;
+                padding: 3mm 4mm !important;
+
+                background: #fff !important;
+                color: #111 !important;
+
+                border: 1px solid #777 !important;
+                border-radius: 0 !important;
+
+                box-sizing: border-box !important;
+            }
+
+            /* হেডারের ভেতরের বিন্যাস */
+
+            #overview-print-area > div:first-child > div:first-child {
+                display: flex !important;
+                flex-direction: row !important;
+
+                align-items: center !important;
+                justify-content: space-between !important;
+
+                flex-wrap: nowrap !important;
+                gap: 5mm !important;
+            }
+
+            /* লোগো */
+
+            #overview-print-area > div:first-child img {
+                width: 15mm !important;
+                height: 15mm !important;
+
+                object-fit: contain !important;
+                flex-shrink: 0 !important;
+
+                background: #fff !important;
+
+                border: 1px solid #777 !important;
+                border-radius: 0 !important;
+
+                padding: 1mm !important;
+            }
+
+            /* লোগোর পরিবর্তে আইকন */
+
+            #overview-print-area > div:first-child > div:first-child > div:first-child {
+                width: 15mm !important;
+                height: 15mm !important;
+
+                flex-shrink: 0 !important;
+
+                display: flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+
+                background: #fff !important;
+                color: #111 !important;
+
+                border: 1px solid #777 !important;
+                border-radius: 0 !important;
+
+                font-size: 18pt !important;
+            }
+
+            /* হেডারের মাঝের লেখা */
+
+            #overview-print-area > div:first-child > div:first-child > div:nth-child(2) {
+                flex: 1 !important;
+                min-width: 0 !important;
+
+                text-align: center !important;
+            }
+
+            /* আরবি নাম */
+
+            #overview-print-area > div:first-child h2 {
+                color: #111 !important;
+
+                font-size: 18px !important;
+                font-weight: 700 !important;
+
+                margin: 0 !important;
+            }
+
+            /* বাংলা নাম */
+
+            #overview-print-area > div:first-child h3 {
+                color: #111 !important;
+
+                font-size: 17px !important;
+                font-weight: 700 !important;
+
+                margin: 1mm 0 !important;
+            }
+
+            /* ঠিকানা ও অন্যান্য লেখা */
+
+            #overview-print-area > div:first-child p {
+                color: #222 !important;
+                background: transparent !important;
+                border: none !important;
+
+                padding: 1mm !important;
+                margin: 1mm 0 0 !important;
+
+                font-size: 14px !important;
+                font-weight: 700 !important;
+            }
+
+            /* ফলাফলের শিরোনাম */
+
+            #overview-print-area > div:first-child > div:first-child > div:nth-child(2) p:last-child {
+                font-size: 14px !important;
+                font-weight: 700 !important;
+            }
+
+            /* ------------------------------------------
+            ৪. মূল টেবিলের Wrapper
+            প্রস্থ: ১০০%
+            ------------------------------------------ */
+
+            /* টেবিলের বাইরের জায়গা */
+
+            #overview-print-area > div:nth-child(2) {
+                display: block !important;
+
+                width: 100% !important;
+                max-width: 100% !important;
+
+                padding: 1mm 0 !important;
+                margin: 0 !important;
+
+                background: #fff !important;
+
+                box-sizing: border-box !important;
+            }
+
+            /* Overflow Wrapper */
+
+            #overview-print-area > div:nth-child(2) > div[style*="overflow-x"] {
+                display: block !important;
+
+                width: 100% !important;
+                max-width: 100% !important;
+
+                overflow: visible !important;
+
+                padding: 0 !important;
+                margin: 0 !important;
+
+                box-sizing: border-box !important;
+            }
+
+            /* ------------------------------------------
+            ৫. মূল রেজাল্ট টেবিল
+            HTML-এর প্রকৃত টেবিলকে সরাসরি টার্গেট
+            ------------------------------------------ */
+
+            #overview-print-area > div:nth-child(2) > div[style*="overflow-x"] > table {
+                display: table !important;
+
+                width: 100% !important;
+                min-width: 0 !important;
+                max-width: 100% !important;
+
+                table-layout: fixed !important;
+
+                margin: 0 !important;
+                padding: 0 !important;
+
+                border-collapse: collapse !important;
+                border-spacing: 0 !important;
+
+                background: #fff !important;
+
+                font-size: 14px !important;
+            }
+
+            /* ------------------------------------------
+            ৬. কলামের প্রস্থ
+            মোট ১০০%
+            ------------------------------------------ */
+
+            /* প্রথম হেডার সারির কলাম */
+
+            #overview-print-area > div:nth-child(2) table thead tr:first-child th:nth-child(1) {
+                width: 4% !important;
+            }
+
+            #overview-print-area > div:nth-child(2) table thead tr:first-child th:nth-child(2) {
+                width: 14% !important;
+            }
+
+            #overview-print-area > div:nth-child(2) table thead tr:first-child th:nth-child(3),
+            #overview-print-area > div:nth-child(2) table thead tr:first-child th:nth-child(4),
+            #overview-print-area > div:nth-child(2) table thead tr:first-child th:nth-child(5) {
+                width: 5.5% !important;
+            }
+
+            #overview-print-area > div:nth-child(2) table thead tr:first-child th:nth-child(6),
+            #overview-print-area > div:nth-child(2) table thead tr:first-child th:nth-child(7) {
+                width: 7.5% !important;
+            }
+
+            /* গ্রেড ভিত্তিক পাঁচ কলামের সম্মিলিত প্রস্থ */
+
+            #overview-print-area > div:nth-child(2) table thead tr:first-child th[colspan="5"] {
+                width: 27.5% !important;
+            }
+
+            /* পাশের হার */
+
+            #overview-print-area > div:nth-child(2) table thead tr:first-child th:nth-child(9) {
+                width: 8% !important;
+            }
+
+            /* সেরা জামাত */
+
+            #overview-print-area > div:nth-child(2) table thead tr:first-child th:nth-child(10) {
+                width: 15% !important;
+            }
+
+            /* গ্রেডের পাঁচটি সাব-কলাম */
+
+            #overview-print-area > div:nth-child(2) table thead tr:nth-child(2) th {
+                width: 5.5% !important;
+            }
+
+            /* ------------------------------------------
+            ৭. সব লেখা ও নম্বর
+            ------------------------------------------ */
+
+            #overview-print-area > div:nth-child(2) table th,
+            #overview-print-area > div:nth-child(2) table td {
+                font-family: 'Hind Siliguri', sans-serif !important;
+
+                font-size: 14px !important;
+                line-height: 1.35 !important;
+
+                padding: 3px 2px !important;
+
+                text-align: center !important;
+                vertical-align: middle !important;
+
+                border: 1px solid #777 !important;
+
+                box-sizing: border-box !important;
+            }
+
+            /* ------------------------------------------
+            ৮. টেবিলের হেডার
+            ------------------------------------------ */
+
+            #overview-print-area > div:nth-child(2) table thead {
+                display: table-header-group !important;
+            }
+
+            #overview-print-area > div:nth-child(2) table thead th {
+                background: #fff !important;
+                color: #111 !important;
+
+                font-size: 14px !important;
+                font-weight: 700 !important;
+
+                line-height: 1.3 !important;
+
+                padding: 4px 2px !important;
+
+                text-align: center !important;
+                vertical-align: middle !important;
+
+                white-space: normal !important;
+                overflow-wrap: break-word !important;
+
+                border: 1px solid #777 !important;
+            }
+
+            /* ------------------------------------------
+            ৯. টেবিলের মূল তথ্য
+            ------------------------------------------ */
+
+            #overview-print-area > div:nth-child(2) table tbody {
+                display: table-row-group !important;
+            }
+
+            #overview-print-area > div:nth-child(2) table tbody td {
+                background: #fff !important;
+                color: #111 !important;
+
+                font-size: 14px !important;
+                font-weight: 500 !important;
+
+                white-space: nowrap !important;
+            }
+
+            /* জামাতের নামের কলাম */
+
+            #overview-print-area > div:nth-child(2) table tbody td:nth-child(2) {
+                white-space: normal !important;
+                overflow-wrap: break-word !important;
+            }
+
+            /* সর্বমোট সারি */
+
+            #overview-print-area > div:nth-child(2) table tbody tr:last-child {
+                background: #fff !important;
+                font-weight: 700 !important;
+            }
+
+            #overview-print-area > div:nth-child(2) table tbody tr:last-child td {
+                background: #fff !important;
+
+                font-size: 14px !important;
+                font-weight: 700 !important;
+
+                border: 1px solid #777 !important;
+            }
+
+            /* ------------------------------------------
+            ১০. সমান বর্ডার
+            হেডার ও টেবিলের বর্ডার ১px
+            ------------------------------------------ */
+
+            #overview-print-area > div:first-child {
+                border: 1px solid #777 !important;
+            }
+
+            #overview-print-area > div:nth-child(2) table th,
+            #overview-print-area > div:nth-child(2) table td {
+                border: 1px solid #777 !important;
+            }
+
+            /* ------------------------------------------
+            ১১. পৃষ্ঠা বিভাজন
+            ------------------------------------------ */
+
+            #overview-print-area > div:nth-child(2) table tr {
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
+            }
+
+            /* ------------------------------------------
+            ১২. ফুটার
+            ------------------------------------------ */
+
+            #overview-print-area > div:last-child {
+                display: block !important;
+
+                background: #fff !important;
+                color: #222 !important;
+
+                border: none !important;
+                border-top: 1px solid #777 !important;
+
+                border-radius: 0 !important;
+
+                margin-top: 2mm !important;
+                padding: 2mm 0 !important;
+
+                text-align: center !important;
+
+                font-size: 12px !important;
+                font-weight: 600 !important;
+            }
+
+            #overview-print-area > div:last-child strong {
+                color: #222 !important;
+
+                font-size: 14px !important;
+                font-weight: 700 !important;
+            }
+
+            #overview-print-area > div:last-child span {
+                color: #222 !important;
+            }
+
+            /* ------------------------------------------
+            ১৩. বাটন লুকানো
+            ------------------------------------------ */
+
+            #overview-print-area button {
+                display: none !important;
+            }
+
+            /* ------------------------------------------
+            ১৪. প্রিন্ট মিডিয়া
+            ------------------------------------------ */
+
+            @media print {
 
                 html,
                 body {
-                    width: 100%;
                     margin: 0 !important;
                     padding: 0 !important;
-                    background: #fff !important;
-                    font-family: 'Hind Siliguri', sans-serif !important;
-                    color: #111 !important;
                 }
-
-
-                /* ==================================
-                   মূল প্রিন্ট এরিয়া
-                ================================== */
 
                 #overview-print-area {
                     width: 100% !important;
                     max-width: 100% !important;
-                    margin: 0 !important;
-                    padding: 0 !important;
 
-                    background: #fff !important;
-                    color: #111 !important;
-
-                    border: none !important;
-                    border-radius: 0 !important;
-                    box-shadow: none !important;
-                    overflow: visible !important;
-
-                    font-family: 'Hind Siliguri', sans-serif !important;
+                    page-break-inside: auto !important;
                 }
-
-                /* সব ধরনের রঙিন ব্যাকগ্রাউন্ড ও শ্যাডো বাদ */
-
-                #overview-print-area * {
-                    background: transparent !important;
-                    background-image: none !important;
-                    box-shadow: none !important;
-                }
-
-
-                /* ==================================
-                   হেডার
-                   শুধু হেডারের চারপাশে বর্ডার
-                ================================== */
-
-                #overview-print-area > div:first-child {
-                    display: block !important;
-                    width: 100% !important;
-
-                    padding: 4mm 5mm !important;
-                    margin: 0 0 4mm 0 !important;
-
-                    background: #fff !important;
-                    color: #111 !important;
-
-                    border: 1.2px solid #333 !important;
-                    border-radius: 0 !important;
-                }
-
-                /* হেডারের ভেতরের বিন্যাস */
-
-                #overview-print-area > div:first-child > div:first-child {
-                    display: flex !important;
-                    flex-direction: row !important;
-                    align-items: center !important;
-                    justify-content: space-between !important;
-                    flex-wrap: nowrap !important;
-                    gap: 5mm !important;
-                }
-
-                /* লোগো */
-
-                #overview-print-area > div:first-child img {
-                    width: 15mm !important;
-                    height: 15mm !important;
-                    object-fit: contain !important;
-                    flex-shrink: 0 !important;
-
-                    background: #fff !important;
-                    border: 1px solid #333 !important;
-                    border-radius: 0 !important;
-                    padding: 1mm !important;
-                }
-
-                /* লোগোর পরিবর্তে আইকন থাকলে */
-
-                #overview-print-area > div:first-child > div:first-child > div:first-child {
-                    width: 15mm !important;
-                    height: 15mm !important;
-                    flex-shrink: 0 !important;
-
-                    display: flex !important;
-                    align-items: center !important;
-                    justify-content: center !important;
-
-                    background: transparent !important;
-                    color: #111 !important;
-                    border: 1px solid #777 !important;
-                    border-radius: 0 !important;
-                    font-size: 18pt !important;
-                }
-
-                /* হেডারের মাঝের লেখা */
-
-                #overview-print-area > div:first-child > div:first-child > div:nth-child(2) {
-                    flex: 1 !important;
-                    min-width: 0 !important;
-                    text-align: center !important;
-                }
-
-                #overview-print-area > div:first-child h2 {
-                    color: #111 !important;
-                    font-size: 15pt !important;
-                    font-weight: bold !important;
-                    margin: 0 !important;
-                }
-
-                #overview-print-area > div:first-child h3 {
-                    color: #111 !important;
-                    font-size: 14pt !important;
-                    font-weight: bold !important;
-                    margin: 1mm 0 !important;
-                }
-
-                #overview-print-area > div:first-child p {
-                    color: #222 !important;
-                    background: transparent !important;
-                    border: none !important;
-                    padding: 1mm !important;
-                    margin: 1mm 0 0 !important;
-                    font-size: 9pt !important;
-                    font-weight: 600 !important;
-                }
-
-
-                /* ==================================
-                   স্ট্যাটাস বার
-                ================================== */
-
-                #overview-print-area > div:nth-child(2) {
-                    background: #fff !important;
-                    color: #111 !important;
-
-                    padding: 2mm 1mm !important;
-                    border: none !important;
-                    border-bottom: 1px solid #999 !important;
-                }
-
-                #overview-print-area > div:nth-child(2) span {
-                    color: #222 !important;
-                    font-size: 9pt !important;
-                }
-
-
-                /* ==================================
-                   টেবিলের বাইরের জায়গা
-                ================================== */
-
-                #overview-print-area div[style*="overflow-x"] {
-                    overflow: visible !important;
-                    width: 100% !important;
-                    max-width: 100% !important;
-                }
-
-                #overview-print-area > div:nth-child(2):has(table),
-                #overview-print-area > div:nth-child(3):has(table) {
-                    padding: 3mm 0 !important;
-                    background: #fff !important;
-                }
-
-
-                /* ==================================
-                   মূল ফলাফল টেবিল
-                ================================== */
-
-                #overview-print-area table {
-                    display: table !important;
-
-                    width: 100% !important;
-                    min-width: 0 !important;
-                    max-width: 100% !important;
-
-                    table-layout: auto !important;
-                    border-collapse: collapse !important;
-                    border-spacing: 0 !important;
-
-                    margin: 0 !important;
-                    background: #fff !important;
-
-                    font-size: 8.5pt !important;
-                }
-
-                #overview-print-area thead {
-                    display: table-header-group !important;
-                }
-
-                #overview-print-area tbody {
-                    display: table-row-group !important;
-                }
-
-                #overview-print-area tr {
-                    break-inside: avoid !important;
-                    page-break-inside: avoid !important;
-                    background: #fff !important;
-                }
-
-                #overview-print-area th,
-                #overview-print-area td {
-                    padding: 1.5mm 1mm !important;
-
-                    border: 1px solid #777 !important;
-
-                    font-family: 'Hind Siliguri', sans-serif !important;
-                    font-size: 8.5pt !important;
-                    line-height: 1.25 !important;
-
-                    vertical-align: middle !important;
-                    overflow-wrap: normal !important;
-                }
-
-                /* টেবিলের হেডার: সাদা ব্যাকগ্রাউন্ড */
-
-                #overview-print-area thead th {
-                    background: #fff !important;
-                    color: #111 !important;
-
-                    font-weight: bold !important;
-                    text-align: center !important;
-
-                    border: 1.2px solid #444 !important;
-                }
-
-                /* সর্বমোট সারি */
-
-                #overview-print-area tbody tr:last-child {
-                    background: #fff !important;
-                    font-weight: bold !important;
-                }
-
-                #overview-print-area tbody tr:last-child td {
-                    background: #fff !important;
-                    border-top: 1.5px solid #333 !important;
-                }
-
-
-                /* ==================================
-                   ফুটার
-                   গাঢ় ব্যাকগ্রাউন্ড থাকবে না
-                ================================== */
-
-                #overview-print-area > div:last-child {
-                    background: #fff !important;
-                    color: #222 !important;
-
-                    border: none !important;
-                    border-top: 1px solid #777 !important;
-                    border-radius: 0 !important;
-
-                    margin-top: 2mm !important;
-                    padding: 2mm 0 !important;
-
-                    text-align: center !important;
-                    font-size: 8pt !important;
-                }
-
-                #overview-print-area > div:last-child strong,
-                #overview-print-area > div:last-child span {
-                    color: #222 !important;
-                }
-
-                /* প্রিন্টে বাটন দেখাবে না */
-
-                #overview-print-area button {
-                    display: none !important;
-                }
-
-                @media print {
-                    body {
-                        margin: 0 !important;
-                    }
-
-                    #overview-print-area {
-                        page-break-inside: auto !important;
-                    }
-                }
+            }
 
             </style>
         </head>
