@@ -68,12 +68,28 @@ const firebaseConfig = {
             
             if (!messagingListenerRegistered) {
                 onMessage(messaging, (payload) => {
+
                     console.log("FCM Foreground Message:", payload);
-                    const title = payload.notification?.title || "আল-জামিয়াহ";
-                    const body = payload.notification?.body || "নতুন নোটিফিকেশন এসেছে।";
+
+                    const title =
+                        payload.notification?.title || "আল-জামিয়াহ";
+
+                    const body =
+                        payload.notification?.body ||
+                        "নতুন নোটিফিকেশন এসেছে।";
+
+                    // অ্যাপ খোলা থাকলে নোটিফিকেশনের শব্দ
+                    window.playAppSound?.('notification');
+
+                    // ব্রাউজার নোটিফিকেশন
                     if (Notification.permission === "granted") {
-                        new Notification(title, { body, icon: "./logo.png" });
+
+                        new Notification(title, {
+                            body,
+                            icon: "./logo.png"
+                        });
                     }
+
                 });
                 messagingListenerRegistered = true;
             }
@@ -10077,12 +10093,27 @@ function getStudentRankInClass(student) {
     const myIdx = eligibleForRank.findIndex(x => x.student.id === student.id);
     if (myIdx === -1) return null;
 
+    // =====================================================
+    // Dense Ranking: সমান নম্বরে একই স্থান,
+    // পরবর্তী ভিন্ন নম্বরে পরের স্থান
+    // =====================================================
+
     let rank = 1;
-    for (let i = 0; i <= myIdx; i++) {
-        if (i > 0 && eligibleForRank[i].total < eligibleForRank[i - 1].total) {
-            rank = i + 1;
+
+    for (let i = 1; i <= myIdx; i++) {
+
+        const currentTotal =
+            Number(eligibleForRank[i].total) || 0;
+
+        const previousTotal =
+            Number(eligibleForRank[i - 1].total) || 0;
+
+        // নম্বর পরিবর্তন হলেই মাত্র এক ধাপ স্থান বাড়বে
+        if (currentTotal < previousTotal) {
+            rank++;
         }
     }
+
     return rank;
 }
 
@@ -11751,16 +11782,748 @@ window.deleteRecordFromFirestore = async function(recordId) {
         return false;
     }
 };
+// ============================================================
+// AL-JAMIAH APP SOUND SYSTEM
+// বোতাম, সেভ, সতর্কতা ও নোটিফিকেশনের জন্য আলাদা শব্দ
+// ============================================================
+
+(function () {
+    'use strict';
+
+    // ============================================================
+    // USER-WISE SOUND SETTINGS
+    // প্রত্যেক ইউজারের জন্য আলাদা সেটিংস
+    // ============================================================
+
+    const STORAGE_PREFIX = 'aljamiah_app_sound_v1';
+
+    const DEFAULTS = {
+        enabled: true,
+        notifications: true,
+        ui: true,
+        volume: 0.55
+    };
+
+    let activeSoundIdentity = null;
+
+    function getSoundStorageKey(identity) {
+        return STORAGE_PREFIX + ':' +
+            encodeURIComponent(identity);
+    }
+
+    // নির্দিষ্ট ইউজারের সেটিংস লোড
+    function loadSettings(identity) {
+
+        if (!identity) {
+            return { ...DEFAULTS };
+        }
+
+        try {
+
+            const saved = JSON.parse(
+                localStorage.getItem(
+                    getSoundStorageKey(identity)
+                ) || '{}'
+            );
+
+            const merged = {
+                ...DEFAULTS,
+                ...saved
+            };
+
+            merged.enabled = merged.enabled !== false;
+
+            merged.notifications =
+                merged.notifications !== false;
+
+            merged.ui = merged.ui !== false;
+
+            merged.volume = Math.max(
+                0,
+                Math.min(
+                    1,
+                    Number(merged.volume ?? DEFAULTS.volume)
+                )
+            );
+
+            return merged;
+
+        } catch (error) {
+
+            console.error(
+                'সাউন্ড সেটিংস লোড সমস্যা:',
+                error
+            );
+
+            return { ...DEFAULTS };
+        }
+    }
+
+    // প্রথমে ডিফল্ট সেটিংস
+    let settings = { ...DEFAULTS };
+
+    // লগইন করা ইউজার অনুযায়ী সেটিংস পরিবর্তন
+    window.setAppSoundUser = function(identity) {
+
+        const nextIdentity =
+            String(identity || '').trim() || null;
+
+        if (nextIdentity === activeSoundIdentity) {
+            return;
+        }
+
+        activeSoundIdentity = nextIdentity;
+
+        // নতুন ইউজারের নিজস্ব সেটিংস লোড
+        settings = loadSettings(activeSoundIdentity);
+
+        // স্ক্রিনের সাউন্ড কন্ট্রোল আপডেট
+        syncControls();
+
+        console.log(
+            '🔊 Sound profile loaded:',
+            activeSoundIdentity || 'Guest'
+        );
+    };
+
+    let audioContext = null;
+    let lastNotificationSoundAt = 0;
+
+    // --------------------------------------------------------
+    // প্রতিটি কাজের আলাদা সাউন্ড
+    // --------------------------------------------------------
+
+    const patterns = {
+        click: [
+            [660, 0.035, 0.012]
+        ],
+
+        success: [
+            [660, 0.075, 0.025],
+            [880, 0.10, 0]
+        ],
+
+        warning: [
+            [520, 0.10, 0.035],
+            [390, 0.12, 0]
+        ],
+
+        error: [
+            [290, 0.13, 0.035],
+            [210, 0.17, 0]
+        ],
+
+        info: [
+            [590, 0.08, 0]
+        ],
+
+        notification: [
+            [784, 0.10, 0.055],
+            [988, 0.11, 0.055],
+            [1175, 0.16, 0]
+        ]
+    };
+
+    // --------------------------------------------------------
+    // Audio Context
+    // --------------------------------------------------------
+
+    function getAudioContext() {
+
+        const AudioCtor =
+            window.AudioContext ||
+            window.webkitAudioContext;
+
+        if (!AudioCtor) return null;
+
+        if (!audioContext) {
+            audioContext = new AudioCtor();
+        }
+
+        return audioContext;
+    }
+
+    function unlockAudio() {
+
+        const ctx = getAudioContext();
+
+        if (!ctx) return;
+
+        if (ctx.state === 'suspended') {
+            ctx.resume().catch(() => {});
+        }
+    }
+
+    // --------------------------------------------------------
+    // সেটিংস সংরক্ষণ
+    // --------------------------------------------------------
+    function persistSettings() {
+
+        // লগইন করা ইউজার না থাকলে কোনো সেটিংস সংরক্ষণ নয়
+        if (!activeSoundIdentity) {
+            syncControls();
+            return;
+        }
+
+        try {
+
+            localStorage.setItem(
+                getSoundStorageKey(activeSoundIdentity),
+                JSON.stringify(settings)
+            );
+
+        } catch (error) {
+
+            console.error(
+                'সাউন্ড সেটিংস সংরক্ষণ ব্যর্থ:',
+                error
+            );
+        }
+
+        syncControls();
+    }
+
+    function syncControls() {
+
+        const master =
+            document.getElementById('app-sound-enabled');
+
+        const notifications =
+            document.getElementById('app-sound-notifications');
+
+        const ui =
+            document.getElementById('app-sound-ui');
+
+        const volume =
+            document.getElementById('app-sound-volume');
+
+        const volumeText =
+            document.getElementById('app-sound-volume-value');
+
+        const fab =
+            document.getElementById('app-sound-fab');
+
+        if (master) master.checked = settings.enabled;
+
+        if (notifications) {
+            notifications.checked = settings.notifications;
+        }
+
+        if (ui) ui.checked = settings.ui;
+
+        if (volume) {
+            volume.value = String(
+                Math.round(settings.volume * 100)
+            );
+        }
+
+        if (volumeText) {
+            volumeText.textContent =
+                Math.round(settings.volume * 100) + '%';
+        }
+
+        if (fab) {
+
+            fab.textContent =
+                settings.enabled ? '🔊' : '🔇';
+
+            fab.title =
+                settings.enabled
+                    ? 'সাউন্ড সেটিংস'
+                    : 'সাউন্ড বন্ধ — সেটিংস খুলুন';
+        }
+    }
+
+    // --------------------------------------------------------
+    // মূল সাউন্ড প্লেয়ার
+    // --------------------------------------------------------
+
+    window.playAppSound = function (
+        type = 'click',
+        force = false
+    ) {
+
+        const soundType =
+            type === 'warn' ? 'warning' : type;
+
+        const channel =
+            soundType === 'notification'
+                ? 'notifications'
+                : 'ui';
+
+        if (!settings.enabled) return;
+
+        if (!force && !settings[channel]) return;
+
+        const pattern = patterns[soundType];
+
+        if (!pattern || settings.volume <= 0) return;
+
+        // একই ঘটনার জন্য একাধিক Listener শব্দ করলে
+        // অতিরিক্ত শব্দ বন্ধ রাখবে।
+        if (soundType === 'notification') {
+
+            const now = Date.now();
+
+            if (now - lastNotificationSoundAt < 900) {
+                return;
+            }
+
+            lastNotificationSoundAt = now;
+        }
+
+        const ctx = getAudioContext();
+
+        if (!ctx) return;
+
+        const playSequence = () => {
+
+            if (ctx.state !== 'running') return;
+
+            let cursor = ctx.currentTime + 0.015;
+
+            pattern.forEach(([frequency, duration, gap]) => {
+
+                const oscillator = ctx.createOscillator();
+                const gain = ctx.createGain();
+
+                const peak = Math.max(
+                    0.0001,
+                    0.12 * settings.volume
+                );
+
+                oscillator.type = 'sine';
+
+                oscillator.frequency.setValueAtTime(
+                    frequency,
+                    cursor
+                );
+
+                gain.gain.setValueAtTime(
+                    0.0001,
+                    cursor
+                );
+
+                gain.gain.exponentialRampToValueAtTime(
+                    peak,
+                    cursor + 0.012
+                );
+
+                gain.gain.exponentialRampToValueAtTime(
+                    0.0001,
+                    cursor + duration
+                );
+
+                oscillator.connect(gain);
+                gain.connect(ctx.destination);
+
+                oscillator.start(cursor);
+
+                oscillator.stop(
+                    cursor + duration + 0.015
+                );
+
+                cursor += duration + gap;
+            });
+        };
+
+        if (ctx.state === 'suspended') {
+
+            ctx.resume()
+                .then(playSequence)
+                .catch(() => {});
+
+        } else {
+
+            playSequence();
+        }
+    };
+
+    // --------------------------------------------------------
+    // সাউন্ড সেটিংস বাটন ও প্যানেল
+    // --------------------------------------------------------
+
+    function createControls() {
+
+        if (
+            !document.body ||
+            document.getElementById('app-sound-controls')
+        ) {
+            return;
+        }
+
+        const wrap = document.createElement('div');
+
+        wrap.id = 'app-sound-controls';
+
+        wrap.style.cssText = `
+            position:fixed;
+            right:14px;
+            bottom:14px;
+            z-index:99990;
+            font-family:inherit;
+        `;
+
+        wrap.innerHTML = `
+            <div id="app-sound-panel"
+                style="
+                    display:none;
+                    position:absolute;
+                    right:0;
+                    bottom:58px;
+                    width:min(290px,calc(100vw - 28px));
+                    background:#fff;
+                    color:#1e293b;
+                    border:1px solid #cbd5e1;
+                    border-radius:14px;
+                    padding:14px;
+                    box-shadow:0 12px 35px rgba(15,23,42,.22);
+                ">
+
+                <div style="
+                    display:flex;
+                    align-items:center;
+                    justify-content:space-between;
+                    margin-bottom:12px;
+                ">
+                    <strong style="font-size:15px;">
+                        অ্যাপ সাউন্ড সেটিংস
+                    </strong>
+
+                    <button
+                        type="button"
+                        id="app-sound-close"
+                        aria-label="বন্ধ করুন"
+                        style="
+                            border:0;
+                            background:#f1f5f9;
+                            border-radius:8px;
+                            padding:4px 9px;
+                            font-size:18px;
+                        "
+                    >×</button>
+                </div>
+
+                <label style="
+                    display:flex;
+                    align-items:center;
+                    gap:9px;
+                    padding:7px 0;
+                    font-size:14px;
+                    font-weight:700;
+                ">
+                    <input
+                        id="app-sound-enabled"
+                        type="checkbox"
+                    >
+                    সব সাউন্ড চালু
+                </label>
+
+                <div style="
+                    height:1px;
+                    background:#e2e8f0;
+                    margin:3px 0;
+                "></div>
+
+                <label style="
+                    display:flex;
+                    align-items:center;
+                    gap:9px;
+                    padding:7px 0;
+                    font-size:13px;
+                ">
+                    <input
+                        id="app-sound-notifications"
+                        type="checkbox"
+                    >
+                    নতুন নোটিফিকেশনের শব্দ
+                </label>
+
+                <label style="
+                    display:flex;
+                    align-items:center;
+                    gap:9px;
+                    padding:7px 0;
+                    font-size:13px;
+                ">
+                    <input
+                        id="app-sound-ui"
+                        type="checkbox"
+                    >
+                    বাটন ও কাজের শব্দ
+                </label>
+
+                <div style="margin-top:8px;">
+
+                    <div style="
+                        display:flex;
+                        justify-content:space-between;
+                        font-size:13px;
+                        margin-bottom:5px;
+                    ">
+                        <span>ভলিউম</span>
+
+                        <strong id="app-sound-volume-value">
+                            55%
+                        </strong>
+                    </div>
+
+                    <input
+                        id="app-sound-volume"
+                        type="range"
+                        min="0"
+                        max="100"
+                        step="1"
+                        style="
+                            width:100%;
+                            accent-color:#0f766e;
+                        "
+                    >
+                </div>
+
+                <button
+                    type="button"
+                    id="app-sound-test"
+                    style="
+                        width:100%;
+                        margin-top:12px;
+                        background:#0f766e;
+                        color:white;
+                        border:0;
+                        border-radius:9px;
+                        padding:9px;
+                        font-weight:700;
+                    "
+                >
+                    টেস্ট সাউন্ড
+                </button>
+
+                <p style="
+                    font-size:11px;
+                    line-height:1.5;
+                    color:#64748b;
+                    margin:9px 0 0;
+                ">
+                    প্রথমবার ব্রাউজারে শব্দ চালাতে
+                    একবার স্ক্রিনে ট্যাপ বা ক্লিক করতে হবে।
+                </p>
+            </div>
+
+            <button
+                type="button"
+                id="app-sound-fab"
+                aria-label="সাউন্ড সেটিংস"
+                style="
+                    width:46px;
+                    height:46px;
+                    border:0;
+                    border-radius:50%;
+                    background:#0f766e;
+                    color:white;
+                    font-size:20px;
+                    box-shadow:0 4px 14px rgba(15,23,42,.25);
+                "
+            >🔊</button>
+        `;
+
+        document.body.appendChild(wrap);
+
+        const panel =
+            document.getElementById('app-sound-panel');
+
+        document
+            .getElementById('app-sound-fab')
+            .addEventListener('click', () => {
+
+                unlockAudio();
+
+                panel.style.display =
+                    panel.style.display === 'none'
+                        ? 'block'
+                        : 'none';
+            });
+
+        document
+            .getElementById('app-sound-close')
+            .addEventListener('click', () => {
+                panel.style.display = 'none';
+            });
+
+        document
+            .getElementById('app-sound-enabled')
+            .addEventListener('change', event => {
+
+                settings.enabled = event.target.checked;
+
+                persistSettings();
+            });
+
+        document
+            .getElementById('app-sound-notifications')
+            .addEventListener('change', event => {
+
+                settings.notifications =
+                    event.target.checked;
+
+                persistSettings();
+            });
+
+        document
+            .getElementById('app-sound-ui')
+            .addEventListener('change', event => {
+
+                settings.ui = event.target.checked;
+
+                persistSettings();
+            });
+
+        document
+            .getElementById('app-sound-volume')
+            .addEventListener('input', event => {
+
+                settings.volume = Math.max(
+                    0,
+                    Math.min(
+                        1,
+                        Number(event.target.value) / 100
+                    )
+                );
+
+                persistSettings();
+            });
+
+        document
+            .getElementById('app-sound-test')
+            .addEventListener('click', () => {
+
+                unlockAudio();
+
+                window.playAppSound('notification', true);
+            });
+
+        syncControls();
+    }
+
+    // --------------------------------------------------------
+    // প্রথম ব্যবহারকারীর ক্লিকেই অডিও চালুর অনুমতি
+    // --------------------------------------------------------
+
+    window.addEventListener(
+        'pointerdown',
+        unlockAudio,
+        {
+            capture: true,
+            passive: true
+        }
+    );
+
+    window.addEventListener(
+        'keydown',
+        unlockAudio,
+        true
+    );
+
+    // --------------------------------------------------------
+    // সব সাধারণ বাটন ও লিংকে ক্লিক সাউন্ড
+    // --------------------------------------------------------
+
+    document.addEventListener(
+        'click',
+        event => {
+
+            const target =
+                event.target && event.target.closest
+                    ? event.target.closest(
+                        'button,a,[role="button"],input[type="button"],input[type="submit"]'
+                    )
+                    : null;
+
+            if (!target) return;
+
+            // সাউন্ড সেটিংসের নিজের বাটনে অতিরিক্ত ক্লিক সাউন্ড নয়
+            if (target.closest('#app-sound-controls')) return;
+
+            if (target.hasAttribute('data-no-sound')) return;
+
+            window.playAppSound('click');
+        },
+        true
+    );
+
+    // --------------------------------------------------------
+    // সেটিংস প্যানেল চালু
+    // --------------------------------------------------------
+
+    if (document.readyState === 'loading') {
+
+        document.addEventListener(
+            'DOMContentLoaded',
+            createControls,
+            { once: true }
+        );
+
+    } else {
+
+        createControls();
+    }
+
+})();
 
 // ═══════════════════ TOAST ═══════════════════
 function showToast(msg, type = 'success') {
-    const colors = { success: 'bg-emerald-600', error: 'bg-red-600', warn: 'bg-amber-600', info: 'bg-blue-600' };
-    const icons = { success: 'fa-check-circle', error: 'fa-times-circle', warn: 'fa-exclamation-triangle', info: 'fa-info-circle' };
+
+    // সফলতা, সতর্কতা ও ত্রুটির আলাদা শব্দ
+    if (type === 'success') {
+        window.playAppSound?.('success');
+    }
+
+    else if (type === 'error') {
+        window.playAppSound?.('error');
+    }
+
+    else if (type === 'warn') {
+        window.playAppSound?.('warning');
+    }
+
+    const colors = {
+        success: 'bg-emerald-600',
+        error: 'bg-red-600',
+        warn: 'bg-amber-600',
+        info: 'bg-blue-600'
+    };
+
+    const icons = {
+        success: 'fa-check-circle',
+        error: 'fa-times-circle',
+        warn: 'fa-exclamation-triangle',
+        info: 'fa-info-circle'
+    };
+
     const div = document.createElement('div');
-    div.className = `toast ${colors[type]} text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-2 text-sm font-semibold min-w-[250px]`;
-    div.innerHTML = `<i class="fa-solid ${icons[type]}"></i><span>${msg}</span>`;
-    document.getElementById('toast-container').appendChild(div);
-    setTimeout(() => { div.style.opacity = '0'; div.style.transition = 'opacity .3s'; setTimeout(() => div.remove(), 300); }, 3000);
+
+    div.className = `
+        toast ${colors[type]}
+        text-white px-4 py-3 rounded-lg shadow-lg
+        flex items-center gap-2 text-sm font-semibold min-w-[250px]
+    `;
+
+    div.innerHTML = `
+        <i class="fa-solid ${icons[type]}"></i>
+        <span>${msg}</span>
+    `;
+
+    document
+        .getElementById('toast-container')
+        .appendChild(div);
+
+    setTimeout(() => {
+
+        div.style.opacity = '0';
+        div.style.transition = 'opacity .3s';
+
+        setTimeout(() => div.remove(), 300);
+
+    }, 3000);
 }
 
 // ═══════════════════ ডাটা এন্ট্রি সাব-ট্যাব ═══════════════════
@@ -40253,7 +41016,12 @@ window.addEventListener('load', async () => {
         try {
             // ডাটা থাকলে সরাসরি সেটা লোড করি
             currentUserData = JSON.parse(cachedTeacher);
-            
+            // ক্যাশে থাকা শিক্ষকের Firebase UID দিয়ে সেটিংস লোড
+            window.setAppSoundUser?.(
+                currentUserData?.uid
+                    ? 'firebase:' + currentUserData.uid
+                    : null
+            );
             // ব্যাকগ্রাউন্ডে ডাটা লোড করি (যাতে UI আটকে না থাকে)
             if(typeof loadConfigFromFirestore === 'function') await loadConfigFromFirestore();
             if(typeof loadStudentsFromFirestore === 'function') await loadStudentsFromFirestore();
@@ -40287,8 +41055,13 @@ window.addEventListener('load', async () => {
                     await handleUserLogin(user);
                     window.refreshFCMButtonState?.();
                 } else {
+
                     currentUser = null;
                     currentUserData = null;
+
+                    // আগের ইউজারের সেটিংস সরিয়ে ডিফল্টে ফেরত
+                    window.setAppSoundUser?.(null);
+
                     showLogin();
                 }
             });
@@ -40475,7 +41248,10 @@ window.addEventListener('pagehide', () => {
 async function handleUserLogin(user) {
     console.log('🔍 handleUserLogin শুরু — UID:', user.uid);
     currentUser = user;
-
+    // লগইন করা Firebase UID অনুযায়ী সাউন্ড সেটিংস
+    window.setAppSoundUser?.(
+        'firebase:' + user.uid
+    );
     const ADMIN_EMAIL = "n.mim6094@gmail.com"; 
     let userData = null;
     
@@ -48051,15 +48827,46 @@ function calculateGradeAndDivision(
 }
 
 function calculateRanks(studentsList) {
-    const sorted = [...studentsList].sort((a, b) => parseFloat(b.avg) - parseFloat(a.avg));
-    let rank = 1;
-    for (let i = 0; i < sorted.length; i++) {
-        if (i > 0 && parseFloat(sorted[i].avg) < parseFloat(sorted[i - 1].avg)) {
-            rank = i + 1;
-        }
-        const student = studentsList.find(s => s.id === sorted[i].id);
-        if (student) student.rank = rank;
+
+    if (!Array.isArray(studentsList)) {
+        return [];
     }
+
+    // মোট নম্বর অনুযায়ী বড় থেকে ছোট সাজানো
+    const sorted = [...studentsList].sort((a, b) => {
+
+        const totalA = Number(a.total) || 0;
+        const totalB = Number(b.total) || 0;
+
+        return totalB - totalA;
+    });
+
+    let rank = 0;
+    let previousTotal = null;
+
+    for (let i = 0; i < sorted.length; i++) {
+
+        const currentTotal =
+            Number(sorted[i].total) || 0;
+
+        // প্রথম শিক্ষার্থী অথবা নম্বর পরিবর্তন হলে
+        if (
+            previousTotal === null ||
+            currentTotal !== previousTotal
+        ) {
+            rank++;
+            previousTotal = currentTotal;
+        }
+
+        const student = studentsList.find(s =>
+            String(s.id) === String(sorted[i].id)
+        );
+
+        if (student) {
+            student.rank = rank;
+        }
+    }
+
     return studentsList;
 }
 
@@ -48872,6 +49679,77 @@ async function renderResultDeptPage() {
         const academicYear = window._marksContext?.academicYear || (typeof getCurrentYear === 'function' ? getCurrentYear() : '');
         const examType = window._marksContext?.examType || 'term2';
 
+        // ==========================================
+        // পরীক্ষার পূর্ণমান অনুযায়ী গ্রেডিং স্কেল
+        // ==========================================
+
+        const gradeFullMark = Math.max(
+            1,
+            Number(_examFullMarks?.[examType] || 100)
+        );
+
+        // শতকরা সীমা থেকে প্রকৃত নম্বর নির্ণয়
+        const gradeCutoffs = {
+            mumtaz: Math.ceil(gradeFullMark * 80 / 100),
+            jayyidJiddan: Math.ceil(gradeFullMark * 65 / 100),
+            jayyid: Math.ceil(gradeFullMark * 50 / 100),
+            maqbul: Math.ceil(gradeFullMark * 33 / 100)
+        };
+
+        // ইংরেজি সংখ্যা বাংলা সংখ্যায় রূপান্তর
+        const toBanglaNumber = (number) =>
+            String(number).replace(/\d/g, digit =>
+                '০১২৩৪৫৬৭৮৯'[Number(digit)]
+            );
+
+        // গ্রেডিং টেবিলের সারি তৈরি
+        const gradeScaleRowsHTML = `
+            <tr class="border-b border-slate-200">
+                <td class="p-1.5 border-r border-slate-200 text-right font-bold">
+                    মুমতায (১ম বিভাগ)
+                </td>
+                <td class="p-1.5 text-center bg-emerald-50 font-bold text-emerald-700">
+                    ${toBanglaNumber(gradeCutoffs.mumtaz)}-${toBanglaNumber(gradeFullMark)}
+                </td>
+            </tr>
+
+            <tr class="border-b border-slate-200">
+                <td class="p-1.5 border-r border-slate-200 text-right font-bold">
+                    জায়্যিদ জিদ্দান (২য় বিভাগ)
+                </td>
+                <td class="p-1.5 text-center bg-blue-50 font-bold text-blue-700">
+                    ${toBanglaNumber(gradeCutoffs.jayyidJiddan)}-${toBanglaNumber(gradeCutoffs.mumtaz - 1)}
+                </td>
+            </tr>
+
+            <tr class="border-b border-slate-200">
+                <td class="p-1.5 border-r border-slate-200 text-right font-bold">
+                    জায়্যিদ (৩য় বিভাগ)
+                </td>
+                <td class="p-1.5 text-center bg-amber-50 font-bold text-amber-700">
+                    ${toBanglaNumber(gradeCutoffs.jayyid)}-${toBanglaNumber(gradeCutoffs.jayyidJiddan - 1)}
+                </td>
+            </tr>
+
+            <tr class="border-b border-slate-200">
+                <td class="p-1.5 border-r border-slate-200 text-right font-bold">
+                    মাকবুল (৪র্থ বিভাগ)
+                </td>
+                <td class="p-1.5 text-center bg-orange-50 font-bold text-orange-700">
+                    ${toBanglaNumber(gradeCutoffs.maqbul)}-${toBanglaNumber(gradeCutoffs.jayyid - 1)}
+                </td>
+            </tr>
+
+            <tr>
+                <td class="p-1.5 border-r border-slate-200 text-right font-bold">
+                    রাসিব (অকৃতকার্য)
+                </td>
+                <td class="p-1.5 text-center bg-red-50 font-bold text-red-700">
+                    ০-${toBanglaNumber(gradeCutoffs.maqbul - 1)}
+                </td>
+            </tr>
+        `;
+
         if (realStudents.length > 0) {
             realStudents.forEach(student => {
                 // ★★★ এই ছাত্রের নির্দিষ্ট টার্মের মার্কস ★★★
@@ -49071,14 +49949,10 @@ async function renderResultDeptPage() {
                     </div>
 
                     <!-- ৩য় অংশ: গ্রেডিং টেবিল (একদম ডানে, বর্ডার বরাবর) -->
-                    <div class="bg-white rounded border border-slate-300 text-xs overflow-hidden w-full max-w-[260px] flex-shrink-0">
+                    <div class="class-result-grade-box bg-white rounded border border-slate-300 text-xs overflow-hidden w-full max-w-[260px] flex-shrink-0">
                         <div class="bg-slate-100 text-center font-bold py-1 border-b border-slate-300">মেধার গ্রেডিং বিষয়</div>
-                        <table class="w-full border-collapse">
-                            <tr class="border-b border-slate-200"><td class="p-1.5 border-r border-slate-200 text-right font-bold">মুমতায (১ম বিভাগ)</td><td class="p-1.5 text-center bg-emerald-50 font-bold text-emerald-700">৮০-১০০</td></tr>
-                            <tr class="border-b border-slate-200"><td class="p-1.5 border-r border-slate-200 text-right font-bold">জায়্যিদ জিদ্দান (২য় বিভাগ)</td><td class="p-1.5 text-center bg-blue-50 font-bold text-blue-700">৬৫-৭৯</td></tr>
-                            <tr class="border-b border-slate-200"><td class="p-1.5 border-r border-slate-200 text-right font-bold">জায়্যিদ (৩য় বিভাগ)</td><td class="p-1.5 text-center bg-amber-50 font-bold text-amber-700">৫০-৬৪</td></tr>
-                            <tr class="border-b border-slate-200"><td class="p-1.5 border-r border-slate-200 text-right font-bold">মাকবুল (৪র্থ বিভাগ)</td><td class="p-1.5 text-center bg-orange-50 font-bold text-orange-700">৩৩-৪৯</td></tr>
-                            <tr><td class="p-1.5 border-r border-slate-200 text-right font-bold">রাসিব (অকৃতকার্য)</td><td class="p-1.5 text-center bg-red-50 font-bold text-red-700">০-৩২</td></tr>
+                        <table class="class-result-grade-table w-full border-collapse">
+                            ${gradeScaleRowsHTML}
                         </table>
                     </div>
 
@@ -49172,6 +50046,97 @@ window.printClassResult = function() {
 
     // মূল মার্কশীট কপি
     const clonedArea = el.cloneNode(true);
+
+    // =============================================
+    // প্রিন্সিপাল ও শিক্ষাসচিবের নাম-স্বাক্ষর লোড
+    // =============================================
+
+    const contacts = configData?.contacts || {};
+
+    const principal = contacts.principal || {};
+    const eduSec = contacts.edu_sec || {};
+
+    // HTML নিরাপদ করার হেল্পার
+    const escapePrintHtml = (value) =>
+        String(value ?? '').replace(/[&<>"']/g, ch => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;'
+        })[ch]);
+
+    // প্রিন্টের দিনের তারিখ
+    const printDate = new Date().toLocaleDateString('bn-BD', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric'
+    });
+
+    // স্বাক্ষরের ছবি
+    const principalSign = principal.signature
+        ? `<img src="${escapePrintHtml(principal.signature)}"
+                class="class-result-signature-image"
+                alt="প্রিন্সিপালের স্বাক্ষর">`
+        : '';
+
+    const eduSecSign = eduSec.signature
+        ? `<img src="${escapePrintHtml(eduSec.signature)}"
+                class="class-result-signature-image"
+                alt="শিক্ষাসচিবের স্বাক্ষর">`
+        : '';
+
+    // দুই পাশের স্বাক্ষর অংশ
+    
+    const signatureHTML = `
+        <div class="class-result-signatures">
+
+            <!-- বাম পাশে: প্রিন্সিপাল -->
+            <div class="class-result-signature-person">
+
+                <div class="class-result-signature-image-slot">
+                    ${principalSign || '<span class="class-result-signature-dots">................................</span>'}
+                </div>
+
+                <div class="class-result-signature-date">
+                    ${printDate}
+                </div>
+
+                <div class="class-result-signature-name">
+                    ${escapePrintHtml(principal.name || '')}
+                </div>
+
+                <div class="class-result-signature-role">
+                    প্রিন্সিপাল অত্র জামিয়া
+                </div>
+
+            </div>
+
+            <!-- ডান পাশে: শিক্ষাসচিব -->
+            <div class="class-result-signature-person">
+
+                <div class="class-result-signature-image-slot">
+                    ${eduSecSign || '<span class="class-result-signature-dots">................................</span>'}
+                </div>
+
+                <div class="class-result-signature-date">
+                    ${printDate}
+                </div>
+
+                <div class="class-result-signature-name">
+                    ${escapePrintHtml(eduSec.name || '')}
+                </div>
+
+                <div class="class-result-signature-role">
+                    শিক্ষাসচিব অত্র জামিয়া
+                </div>
+
+            </div>
+
+        </div>
+    `;
+
+    clonedArea.insertAdjacentHTML('beforeend', signatureHTML);
 
     // HTML নিরাপদভাবে দেখানোর জন্য
     const safeTitle = title.replace(
@@ -49308,41 +50273,42 @@ window.printClassResult = function() {
                     object-fit: contain !important;
                 }
 
-                /* ==================================
-                   মূল নম্বরের টেবিল
-                ================================== */
+                /* =========================================
+                মূল মার্কশীটের নম্বরের টেবিল
+                শুধু এই টেবিলেই কলাম নির্ধারণের নিয়ম প্রযোজ্য
+                ========================================= */
 
-                #class-result-print-area table {
+                #class-result-print-area .overflow-x-auto table {
                     display: table !important;
                     width: 100% !important;
                     max-width: 100% !important;
                     table-layout: fixed !important;
                     border-collapse: collapse !important;
                     border-spacing: 0 !important;
-                    font-size: 7.5pt !important;
+                    font-size: 14pt !important;
                     margin: 0 !important;
                 }
 
-                #class-result-print-area thead {
+                #class-result-print-area .overflow-x-auto thead {
                     display: table-header-group !important;
                 }
 
-                #class-result-print-area tbody {
+                #class-result-print-area .overflow-x-auto tbody {
                     display: table-row-group !important;
                 }
 
-                #class-result-print-area tr {
+                #class-result-print-area .overflow-x-auto tr {
                     break-inside: avoid !important;
                     page-break-inside: avoid !important;
                 }
 
-                #class-result-print-area th,
-                #class-result-print-area td {
+                #class-result-print-area .overflow-x-auto th,
+                #class-result-print-area .overflow-x-auto td {
                     min-width: 0 !important;
                     max-width: none !important;
                     padding: 2mm 1mm !important;
                     border: 1px solid #555 !important;
-                    font-size: 7pt !important;
+                    font-size: 14pt !important;
                     line-height: 1.3 !important;
                     white-space: normal !important;
                     overflow-wrap: anywhere !important;
@@ -49351,30 +50317,120 @@ window.printClassResult = function() {
                 }
 
                 /* ক্রম */
-                #class-result-print-area th:first-child,
-                #class-result-print-area td:first-child {
+                #class-result-print-area .overflow-x-auto th:first-child,
+                #class-result-print-area .overflow-x-auto td:first-child {
                     width: 8mm !important;
                     text-align: center !important;
                 }
 
                 /* শিক্ষার্থীর নাম */
-                #class-result-print-area th:nth-child(2),
-                #class-result-print-area td:nth-child(2) {
+                #class-result-print-area .overflow-x-auto th:nth-child(2),
+                #class-result-print-area .overflow-x-auto td:nth-child(2) {
                     width: 35mm !important;
+                    font-size: 14pt !important;
                 }
 
                 /* আইডি */
-                #class-result-print-area th:nth-child(3),
-                #class-result-print-area td:nth-child(3) {
+                #class-result-print-area .overflow-x-auto th:nth-child(3),
+                #class-result-print-area .overflow-x-auto td:nth-child(3) {
                     width: 17mm !important;
+                    text-align: center !important;
+                    font-size: 14pt !important;
+                }
+
+                /* নম্বরের কলাম */
+                #class-result-print-area .overflow-x-auto th:nth-child(n+4):not(:last-child),
+                #class-result-print-area .overflow-x-auto td:nth-child(n+4):not(:last-child) {
+                    font-size: 14pt !important;
                     text-align: center !important;
                 }
 
-                /* অ্যাকশন কলাম প্রিন্টে দেখাবে না */
-                #class-result-print-area th:last-child,
-                #class-result-print-area td:last-child {
+                /* শুধু মূল মার্কশীটের অ্যাকশন কলাম লুকাবে */
+                #class-result-print-area .overflow-x-auto table th:last-child,
+                #class-result-print-area .overflow-x-auto table td:last-child {
                     display: none !important;
                 }
+
+
+                /* =========================================
+                গ্রেডিং বক্স — আলাদা ও নির্দিষ্ট ডিজাইন
+                ========================================= */
+
+                #class-result-print-area .class-result-grade-box {
+                    width: 62mm !important;
+                    min-width: 62mm !important;
+                    max-width: 62mm !important;
+                    flex-shrink: 0 !important;
+                    align-self: center !important;
+                    overflow: hidden !important;
+                    border: 1px solid #64748b !important;
+                    background: #fff !important;
+                    border-radius: 2mm !important;
+                }
+
+                /* গ্রেডিং বক্সের শিরোনাম */
+                #class-result-print-area .class-result-grade-box > div:first-child {
+                    display: block !important;
+                    width: 100% !important;
+                    padding: 1.5mm !important;
+                    text-align: center !important;
+                    font-size: 9.5pt !important;
+                    line-height: 1.3 !important;
+                    font-weight: bold !important;
+                    background: #f1f5f9 !important;
+                    border-bottom: 1px solid #64748b !important;
+                }
+
+                /* গ্রেডিং টেবিল */
+                #class-result-print-area .class-result-grade-table {
+                    display: table !important;
+                    width: 100% !important;
+                    max-width: 100% !important;
+                    table-layout: fixed !important;
+                    border-collapse: collapse !important;
+                    border-spacing: 0 !important;
+                    margin: 0 !important;
+                    font-size: 9pt !important;
+                }
+
+                /* গ্রেডিং টেবিলের সারি */
+                #class-result-print-area .class-result-grade-table tr {
+                    height: auto !important;
+                    break-inside: avoid !important;
+                    page-break-inside: avoid !important;
+                }
+
+                /* গ্রেডিং টেবিলের সব ঘর */
+                #class-result-print-area .class-result-grade-table td {
+                    min-width: 0 !important;
+                    max-width: none !important;
+                    padding: 1.5mm 1.2mm !important;
+                    border: 1px solid #cbd5e1 !important;
+                    font-size: 9pt !important;
+                    line-height: 1.3 !important;
+                    vertical-align: middle !important;
+                    overflow-wrap: normal !important;
+                    word-break: normal !important;
+                }
+
+                /* গ্রেডের নাম */
+                #class-result-print-area .class-result-grade-table td:first-child {
+                    width: 70% !important;
+                    text-align: right !important;
+                    white-space: normal !important;
+                    font-weight: bold !important;
+                }
+
+                /* গ্রেডের নম্বর */
+                #class-result-print-area .class-result-grade-table td:last-child {
+                    width: 30% !important;
+                    text-align: center !important;
+                    white-space: nowrap !important;
+                    font-size: 9.5pt !important;
+                    font-weight: bold !important;
+                    overflow-wrap: normal !important;
+                }
+
 
                 /* ==================================
                    পেজ ব্রেক ও ফুটার
@@ -49383,6 +50439,83 @@ window.printClassResult = function() {
                 #class-result-print-area {
                     page-break-inside: auto !important;
                     break-inside: auto !important;
+                }
+
+                /* =========================================
+                প্রিন্সিপাল ও শিক্ষাসচিবের স্বাক্ষর
+                ========================================= */
+
+                #class-result-print-area .class-result-signatures {
+                    display: grid !important;
+                    grid-template-columns: 1fr 1fr !important;
+                    direction: ltr !important;
+                    align-items: start !important;
+                    gap: 12mm !important;
+
+                    width: 100% !important;
+                    margin: 14mm 0 5mm !important;
+                    padding: 0 10mm !important;
+
+                    break-inside: avoid !important;
+                    page-break-inside: avoid !important;
+                }
+
+                #class-result-print-area .class-result-signature-person {
+                    direction: rtl !important;
+                    text-align: center !important;
+                    min-width: 0 !important;
+
+                    break-inside: avoid !important;
+                    page-break-inside: avoid !important;
+                }
+
+                /* নাম */
+                #class-result-print-area .class-result-signature-name {
+                    font-size: 14pt !important;
+                    font-weight: bold !important;
+                    line-height: 1.5 !important;
+                    margin-bottom: 1mm !important;
+                }
+
+                /* পদবী */
+                #class-result-print-area .class-result-signature-role {
+                    font-size: 12pt !important;
+                    font-weight: 600 !important;
+                    margin-bottom: 1mm !important;
+                }
+
+                /* স্বাক্ষরের জন্য নির্দিষ্ট জায়গা */
+                #class-result-print-area .class-result-signature-image-slot {
+                    height: 16mm !important;
+                    display: flex !important;
+                    align-items: center !important;
+                    justify-content: center !important;
+                }
+
+                /* স্বাক্ষরের ছবি */
+                #class-result-print-area .class-result-signature-image {
+                    display: block !important;
+                    width: auto !important;
+                    max-width: 45mm !important;
+                    height: auto !important;
+                    max-height: 15mm !important;
+                    object-fit: contain !important;
+                }
+
+                /* তারিখ */
+                #class-result-print-area .class-result-signature-date {
+                    font-size: 11pt !important;
+                    line-height: 1.5 !important;
+                    margin-top: 1mm !important;
+                }
+                /* স্বাক্ষরের ডটেড লাইন */
+                #class-result-print-area .class-result-signature-dots {
+                    display: inline-block !important;
+                    font-size: 13pt !important;
+                    letter-spacing: 1px !important;
+                    color: #333 !important;
+                    white-space: nowrap !important;
+                    line-height: 1 !important;
                 }
 
                 @page {
@@ -50221,28 +51354,93 @@ document.addEventListener('paste', function(e) {
     }
 });
 
-// ★★★ গ্লোবাল লিসেনার: টাইপ করলেই লাল রঙ ও লাইভ হিসাব আপডেট হবে ★★★
+// ============================================================
+// পরীক্ষার ধরন অনুযায়ী মার্কসের সর্বোচ্চ সীমা
+// ============================================================
+
+window.getMarksEntryMaximum = function() {
+
+    const examType = String(
+        window._marksContext?.examType ||
+        document.getElementById('marks-entry-exam')?.value ||
+        ''
+    ).trim().toLowerCase();
+
+    // মডেল টেস্ট: সর্বোচ্চ ৫০
+    if (
+        examType.includes('model') ||
+        examType.includes('মডেল')
+    ) {
+        return 50;
+    }
+
+    // অন্যান্য পরীক্ষা: সর্বোচ্চ ১০০
+    return 100;
+};
+
+// ============================================================
+// পূর্ণমান অতিক্রম করলে তাৎক্ষণিক সতর্কতা
+// ============================================================
+
 document.addEventListener('input', function(e) {
-    if (e.target && e.target.classList.contains('mark-input')) {
-        const val = e.target.value.trim();
-        const numVal = val === '' ? 0 : Number(val);
-        
-        // পরীক্ষার পূর্ণমান অনুযায়ী লাল রঙ
-        const examType = window._marksContext?.examType || 'term2';
-        const maxMark = Number(_examFullMarks?.[examType] || 100);
 
-        if (numVal > maxMark) {
-            e.target.classList.add('bg-red-100', 'text-red-600', 'font-bold');
-            e.target.classList.remove('bg-transparent');
-        } else {
-            e.target.classList.remove('bg-red-100', 'text-red-600', 'font-bold');
-            e.target.classList.add('bg-transparent');
+    const inp = e.target;
+
+    if (!inp || !inp.classList.contains('mark-input')) {
+        return;
+    }
+
+    const val = inp.value.trim();
+    const numVal = val === '' ? null : Number(val);
+
+    const maxMarks = window.getMarksEntryMaximum();
+
+    const invalid =
+        numVal !== null &&
+        (!Number.isFinite(numVal) || numVal > maxMarks || numVal < 0);
+
+    if (invalid) {
+
+        inp.classList.add(
+            'bg-red-100',
+            'text-red-600',
+            'font-bold'
+        );
+
+        inp.classList.remove('bg-transparent');
+
+        inp.title = `সর্বোচ্চ ${maxMarks} নম্বর দেওয়া যাবে`;
+
+        // একই ঘরে টাইপ করার সময় বারবার Toast দেখাবে না
+        if (inp.dataset.maxWarningShown !== 'yes') {
+
+            showToast(
+                `⚠️ এই পরীক্ষার পূর্ণমান ${maxMarks}। এর বেশি নম্বর দেওয়া যাবে না।`,
+                'warn'
+            );
+
+            inp.dataset.maxWarningShown = 'yes';
         }
 
-        // আপনার আগের লেখা লাইভ আপডেট ফাংশনটি কল করি
-        if (typeof updateRowLiveStats === 'function') {
-            updateRowLiveStats(e.target.dataset.row);
-        }
+    } else {
+
+        inp.classList.remove(
+            'bg-red-100',
+            'text-red-600',
+            'font-bold'
+        );
+
+        inp.classList.add('bg-transparent');
+
+        inp.title = '';
+
+        inp.dataset.maxWarningShown = 'no';
+    }
+
+    // আগের লাইভ হিসাব চালু থাকবে
+    if (typeof updateRowLiveStats === 'function') {
+
+        updateRowLiveStats(inp.dataset.row);
     }
 });
 
@@ -50475,37 +51673,73 @@ window.saveAllMarks = async function() {
         _examFullMarks?.[examType] || 100
     );
 
+    // ============================================================
+    // সেভের আগে পূর্ণমান যাচাই
+    // ============================================================
+
     let hasInvalidMarks = false;
 
+    const maxMarks = window.getMarksEntryMaximum();
+
+    let invalidCount = 0;
+
+    let firstInvalidInput = null;
+
     document.querySelectorAll('.mark-input').forEach(inp => {
+
         const val = inp.value.trim();
 
+        if (val === '') return;
+
+        const num = Number(val);
+
         if (
-            val !== '' &&
-            (!Number.isFinite(Number(val)) ||
-            Number(val) < 0 ||
-            Number(val) > examFullMark)
+            !Number.isFinite(num) ||
+            num < 0 ||
+            num > maxMarks
         ) {
+
             hasInvalidMarks = true;
+
+            invalidCount++;
+
             inp.classList.add(
                 'bg-red-100',
                 'text-red-600',
                 'font-bold'
             );
+
+            inp.classList.remove('bg-transparent');
+
+            inp.title = `সর্বোচ্চ ${maxMarks} নম্বর দেওয়া যাবে`;
+
+            if (!firstInvalidInput) {
+                firstInvalidInput = inp;
+            }
+
         } else {
+
             inp.classList.remove(
                 'bg-red-100',
                 'text-red-600',
                 'font-bold'
             );
+
+            inp.classList.add('bg-transparent');
+
+            inp.title = '';
         }
     });
 
     if (hasInvalidMarks) {
+
         showToast(
-            `⚠️ এই পরীক্ষার পূর্ণমান ${examFullMark}। এর বেশি নম্বর দেওয়া যাবে না।`,
+            `⚠️ ${invalidCount}টি ঘরে পূর্ণমানের বেশি বা অবৈধ নম্বর রয়েছে। সর্বোচ্চ ${maxMarks} নম্বর দেওয়া যাবে।`,
             'error'
         );
+
+        firstInvalidInput?.focus();
+
         return;
     }
     
@@ -51509,40 +52743,358 @@ function buildOverviewGradeList(dept, allStats, gradeType) {
 // ═══════════════════════════════════════════════════════════════
 // ★★★ প্রিন্ট (A4 ল্যান্ডস্কেপ) ★★★
 // ═══════════════════════════════════════════════════════════════
+
 window.printOverviewSection = function(dept) {
     const el = document.getElementById('overview-print-area');
-    if (!el) { showToast('⚠️ প্রিন্ট এলিমেন্ট পাওয়া যায়নি', 'warn'); return; }
+
+    if (!el) {
+        showToast('⚠️ প্রিন্ট এলিমেন্ট পাওয়া যায়নি', 'warn');
+        return;
+    }
 
     const printWin = window.open('', '_blank');
-    if (!printWin) { showToast('⚠️ Popup ব্লক হয়েছে', 'warn'); return; }
+
+    if (!printWin) {
+        showToast('⚠️ Popup ব্লক হয়েছে', 'warn');
+        return;
+    }
 
     printWin.document.write(`
         <!DOCTYPE html>
         <html lang="bn">
         <head>
             <meta charset="UTF-8">
-            <title>ফলাফল সামারি</title>
+            <title>এক নজরে ফলাফল</title>
+
             <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
-            <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+            <link rel="stylesheet"
+                href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
             <style>
-                * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box; }
-                body { font-family: 'Hind Siliguri', sans-serif; margin: 0; padding: 10mm 8mm; background: white; }
-                table { border-collapse: collapse; }
-                @page { size: A4 landscape; margin: 8mm 6mm; }
+
+                /* ==================================
+                   A4 LANDSCAPE
+                ================================== */
+
+                @page {
+                    size: A4 landscape;
+                    margin: 7mm;
+                }
+
+                * {
+                    box-sizing: border-box !important;
+                    -webkit-print-color-adjust: economy !important;
+                    print-color-adjust: economy !important;
+                }
+
+                html,
+                body {
+                    width: 100%;
+                    margin: 0 !important;
+                    padding: 0 !important;
+                    background: #fff !important;
+                    font-family: 'Hind Siliguri', sans-serif !important;
+                    color: #111 !important;
+                }
+
+
+                /* ==================================
+                   মূল প্রিন্ট এরিয়া
+                ================================== */
+
+                #overview-print-area {
+                    width: 100% !important;
+                    max-width: 100% !important;
+                    margin: 0 !important;
+                    padding: 0 !important;
+
+                    background: #fff !important;
+                    color: #111 !important;
+
+                    border: none !important;
+                    border-radius: 0 !important;
+                    box-shadow: none !important;
+                    overflow: visible !important;
+
+                    font-family: 'Hind Siliguri', sans-serif !important;
+                }
+
+                /* সব ধরনের রঙিন ব্যাকগ্রাউন্ড ও শ্যাডো বাদ */
+
+                #overview-print-area * {
+                    background: transparent !important;
+                    background-image: none !important;
+                    box-shadow: none !important;
+                }
+
+
+                /* ==================================
+                   হেডার
+                   শুধু হেডারের চারপাশে বর্ডার
+                ================================== */
+
+                #overview-print-area > div:first-child {
+                    display: block !important;
+                    width: 100% !important;
+
+                    padding: 4mm 5mm !important;
+                    margin: 0 0 4mm 0 !important;
+
+                    background: #fff !important;
+                    color: #111 !important;
+
+                    border: 1.2px solid #333 !important;
+                    border-radius: 0 !important;
+                }
+
+                /* হেডারের ভেতরের বিন্যাস */
+
+                #overview-print-area > div:first-child > div:first-child {
+                    display: flex !important;
+                    flex-direction: row !important;
+                    align-items: center !important;
+                    justify-content: space-between !important;
+                    flex-wrap: nowrap !important;
+                    gap: 5mm !important;
+                }
+
+                /* লোগো */
+
+                #overview-print-area > div:first-child img {
+                    width: 15mm !important;
+                    height: 15mm !important;
+                    object-fit: contain !important;
+                    flex-shrink: 0 !important;
+
+                    background: #fff !important;
+                    border: 1px solid #333 !important;
+                    border-radius: 0 !important;
+                    padding: 1mm !important;
+                }
+
+                /* লোগোর পরিবর্তে আইকন থাকলে */
+
+                #overview-print-area > div:first-child > div:first-child > div:first-child {
+                    width: 15mm !important;
+                    height: 15mm !important;
+                    flex-shrink: 0 !important;
+
+                    display: flex !important;
+                    align-items: center !important;
+                    justify-content: center !important;
+
+                    background: transparent !important;
+                    color: #111 !important;
+                    border: 1px solid #777 !important;
+                    border-radius: 0 !important;
+                    font-size: 18pt !important;
+                }
+
+                /* হেডারের মাঝের লেখা */
+
+                #overview-print-area > div:first-child > div:first-child > div:nth-child(2) {
+                    flex: 1 !important;
+                    min-width: 0 !important;
+                    text-align: center !important;
+                }
+
+                #overview-print-area > div:first-child h2 {
+                    color: #111 !important;
+                    font-size: 15pt !important;
+                    font-weight: bold !important;
+                    margin: 0 !important;
+                }
+
+                #overview-print-area > div:first-child h3 {
+                    color: #111 !important;
+                    font-size: 14pt !important;
+                    font-weight: bold !important;
+                    margin: 1mm 0 !important;
+                }
+
+                #overview-print-area > div:first-child p {
+                    color: #222 !important;
+                    background: transparent !important;
+                    border: none !important;
+                    padding: 1mm !important;
+                    margin: 1mm 0 0 !important;
+                    font-size: 9pt !important;
+                    font-weight: 600 !important;
+                }
+
+
+                /* ==================================
+                   স্ট্যাটাস বার
+                ================================== */
+
+                #overview-print-area > div:nth-child(2) {
+                    background: #fff !important;
+                    color: #111 !important;
+
+                    padding: 2mm 1mm !important;
+                    border: none !important;
+                    border-bottom: 1px solid #999 !important;
+                }
+
+                #overview-print-area > div:nth-child(2) span {
+                    color: #222 !important;
+                    font-size: 9pt !important;
+                }
+
+
+                /* ==================================
+                   টেবিলের বাইরের জায়গা
+                ================================== */
+
+                #overview-print-area div[style*="overflow-x"] {
+                    overflow: visible !important;
+                    width: 100% !important;
+                    max-width: 100% !important;
+                }
+
+                #overview-print-area > div:nth-child(2):has(table),
+                #overview-print-area > div:nth-child(3):has(table) {
+                    padding: 3mm 0 !important;
+                    background: #fff !important;
+                }
+
+
+                /* ==================================
+                   মূল ফলাফল টেবিল
+                ================================== */
+
+                #overview-print-area table {
+                    display: table !important;
+
+                    width: 100% !important;
+                    min-width: 0 !important;
+                    max-width: 100% !important;
+
+                    table-layout: auto !important;
+                    border-collapse: collapse !important;
+                    border-spacing: 0 !important;
+
+                    margin: 0 !important;
+                    background: #fff !important;
+
+                    font-size: 8.5pt !important;
+                }
+
+                #overview-print-area thead {
+                    display: table-header-group !important;
+                }
+
+                #overview-print-area tbody {
+                    display: table-row-group !important;
+                }
+
+                #overview-print-area tr {
+                    break-inside: avoid !important;
+                    page-break-inside: avoid !important;
+                    background: #fff !important;
+                }
+
+                #overview-print-area th,
+                #overview-print-area td {
+                    padding: 1.5mm 1mm !important;
+
+                    border: 1px solid #777 !important;
+
+                    font-family: 'Hind Siliguri', sans-serif !important;
+                    font-size: 8.5pt !important;
+                    line-height: 1.25 !important;
+
+                    vertical-align: middle !important;
+                    overflow-wrap: normal !important;
+                }
+
+                /* টেবিলের হেডার: সাদা ব্যাকগ্রাউন্ড */
+
+                #overview-print-area thead th {
+                    background: #fff !important;
+                    color: #111 !important;
+
+                    font-weight: bold !important;
+                    text-align: center !important;
+
+                    border: 1.2px solid #444 !important;
+                }
+
+                /* সর্বমোট সারি */
+
+                #overview-print-area tbody tr:last-child {
+                    background: #fff !important;
+                    font-weight: bold !important;
+                }
+
+                #overview-print-area tbody tr:last-child td {
+                    background: #fff !important;
+                    border-top: 1.5px solid #333 !important;
+                }
+
+
+                /* ==================================
+                   ফুটার
+                   গাঢ় ব্যাকগ্রাউন্ড থাকবে না
+                ================================== */
+
+                #overview-print-area > div:last-child {
+                    background: #fff !important;
+                    color: #222 !important;
+
+                    border: none !important;
+                    border-top: 1px solid #777 !important;
+                    border-radius: 0 !important;
+
+                    margin-top: 2mm !important;
+                    padding: 2mm 0 !important;
+
+                    text-align: center !important;
+                    font-size: 8pt !important;
+                }
+
+                #overview-print-area > div:last-child strong,
+                #overview-print-area > div:last-child span {
+                    color: #222 !important;
+                }
+
+                /* প্রিন্টে বাটন দেখাবে না */
+
+                #overview-print-area button {
+                    display: none !important;
+                }
+
+                @media print {
+                    body {
+                        margin: 0 !important;
+                    }
+
+                    #overview-print-area {
+                        page-break-inside: auto !important;
+                    }
+                }
+
             </style>
         </head>
+
         <body>
             ${el.outerHTML}
+
             <script>
                 window.addEventListener('load', function() {
-                    setTimeout(function() { window.print(); }, 700);
+                    setTimeout(function() {
+                        window.print();
+                    }, 800);
                 });
             <\/script>
         </body>
         </html>
     `);
+
     printWin.document.close();
 };
+
 
 // ═══════════════════════════════════════════════════════════════
 // ★★★ PDF (A4 ল্যান্ডস্কেপ) ★★★
@@ -64604,6 +66156,7 @@ window._teacherEntryLiveState = {
     readSet: new Set(),
     sessionRead: new Set(),
     lastSignature: null,
+    lastNotificationKeys: null,
     starting: false
 };
 
@@ -64631,6 +66184,7 @@ window.stopTeacherEntryNotificationListeners = function() {
     state.readSet = new Set();
     state.sessionRead = new Set();
     state.lastSignature = null;
+    state.lastNotificationKeys = null;
     state.starting = false;
 };
 
@@ -64984,6 +66538,27 @@ window.refreshTeacherLiveNotifications = function() {
 
     if (signature === state.lastSignature) {
         return;
+    }
+
+    // আগের নোটিফিকেশনগুলোর Key
+    const previousKeys = state.lastNotificationKeys;
+
+    // নতুন অপঠিত নোটিফিকেশন এসেছে কি না
+    const hasNewUnread =
+        previousKeys &&
+        items.some(item =>
+            !previousKeys.has(item.key) &&
+            !item._read
+        );
+
+    // বর্তমান নোটিফিকেশনগুলোর Key সংরক্ষণ
+    state.lastNotificationKeys = new Set(
+        items.map(item => item.key)
+    );
+
+    // নতুন নোটিফিকেশন হলে শব্দ
+    if (hasNewUnread) {
+        window.playAppSound?.('notification');
     }
 
     state.lastSignature = signature;
@@ -69866,7 +71441,14 @@ window.showGuardianPortal = function() {
     document.getElementById('guardian-portal-view')?.remove();
 
     const student = _guardianSession;
-    
+    // অভিভাবকের নিজস্ব পরিচয়: শিক্ষার্থীর ID
+    window.setAppSoundUser?.(
+        student
+            ? 'guardian:' + String(
+                student.studentId || student.id
+            )
+            : null
+    );
     // গার্ডিয়ান পোর্টালের মূল HTML (ট্যাব মেনু সহ)
     const portalHTML = `
         <div id="guardian-portal-view" class="min-h-screen bg-slate-100 pb-20">
@@ -76254,7 +77836,13 @@ window.startNoticeLiveListener = function(portalType) {
                     (portalType === 'guardian' && audience === 'guardians');
 
                 if (shouldShow) {
-                    window.showLiveNoticePopup(data.title, data.body);
+
+                    window.playAppSound?.('notification');
+
+                    window.showLiveNoticePopup(
+                        data.title,
+                        data.body
+                    );
                 }
             });
         },
@@ -93639,7 +95227,9 @@ window.openTpBookMarksEntry = async function(bookName, className, dept) {
                     <td class="p-2 text-sm font-bold text-slate-800">${s.name || '—'}</td>
                     <td class="p-2 text-center text-xs font-mono text-slate-600">${s.studentId || '—'}</td>
                     <td class="p-2 text-center relative">
-                        <input type="number" min="0" max="100"
+                        <input type="number"
+                               min="0"
+                               max="${examType === 'model' ? 50 : 100}"
                                id="tp-book-mark-${i}"
                                value="${val !== null && val !== '' ? val : ''}"
                                placeholder="নম্বর"
@@ -93687,6 +95277,67 @@ window.openTpBookMarksEntry = async function(bookName, className, dept) {
         area.innerHTML = `<div class="text-center py-10 text-red-500 font-bold">লোড ব্যর্থ: ${err.message}</div>`;
     }
 };
+
+// ============================================================
+// শিক্ষক পোর্টাল: পূর্ণমানের বেশি লিখলে লাল ও সতর্কতা
+// ============================================================
+
+document.addEventListener('input', function(e) {
+
+    const inp = e.target;
+
+    if (!inp || !inp.classList.contains('tp-book-mark-input')) {
+        return;
+    }
+
+    const examType = String(
+        window._marksContext?.examType || 'term2'
+    ).trim().toLowerCase();
+
+    const maxMarks = examType === 'model' ? 50 : 100;
+
+    const val = inp.value.trim();
+
+    const invalid = val !== '' && (
+        !Number.isFinite(Number(val)) ||
+        Number(val) < 0 ||
+        Number(val) > maxMarks
+    );
+
+    if (invalid) {
+
+        inp.classList.add(
+            'bg-red-100',
+            'text-red-600',
+            'font-bold',
+            'border-red-500'
+        );
+
+        inp.title = `সর্বোচ্চ ${maxMarks} নম্বর দেওয়া যাবে`;
+
+        if (inp.dataset.maxWarningShown !== 'yes') {
+
+            showToast(
+                `⚠️ এই পরীক্ষার পূর্ণমান ${maxMarks}। এর বেশি নম্বর দেওয়া যাবে না।`,
+                'warn'
+            );
+
+            inp.dataset.maxWarningShown = 'yes';
+        }
+
+    } else {
+
+        inp.classList.remove(
+            'bg-red-100',
+            'text-red-600',
+            'font-bold',
+            'border-red-500'
+        );
+
+        inp.title = '';
+        inp.dataset.maxWarningShown = 'no';
+    }
+});
 
 // ★★★ নতুন হেল্পার: এন্টার চাপলে নিচের ঘরে যাওয়ার জন্য ★★★
 window.handleTpBookMarksKeydown = function(event, currentIndex) {
@@ -93742,6 +95393,9 @@ window.saveTpSingleBookMarks = async function(bookName, className, dept, colKey,
     let skippedLockedCount = 0;
     let hasInvalid = false;
 
+    const maxMarks = examType === 'model' ? 50 : 100;
+    let firstInvalidInput = null;
+
     inputs.forEach(inp => {
         const sId = inp.dataset.studentId;
         if (!sId) return;
@@ -93756,9 +95410,35 @@ window.saveTpSingleBookMarks = async function(bookName, className, dept, colKey,
         let safeVal = null;
         
         if (rawVal !== '') {
-            safeVal = parseInt(rawVal);
-            if (isNaN(safeVal)) safeVal = 0;
-            if (safeVal > 100) hasInvalid = true;
+
+            const num = Number(rawVal);
+
+            if (
+                !Number.isFinite(num) ||
+                num < 0 ||
+                num > maxMarks ||
+                !/^\d+$/.test(rawVal)
+            ) {
+
+                hasInvalid = true;
+
+                inp.classList.add(
+                    'bg-red-100',
+                    'text-red-600',
+                    'font-bold',
+                    'border-red-500'
+                );
+
+                inp.title = `সর্বোচ্চ ${maxMarks} নম্বর দেওয়া যাবে`;
+
+                if (!firstInvalidInput) {
+                    firstInvalidInput = inp;
+                }
+
+                return;
+            }
+
+            safeVal = num;
         }
 
         // যদি কিছুই না লেখা থাকে, তবে সেভ করার দরকার নেই (ইনপুট খালি)
@@ -93786,7 +95466,15 @@ window.saveTpSingleBookMarks = async function(bookName, className, dept, colKey,
     });
 
     if (hasInvalid) {
-        return showToast('⚠️ কোনো নম্বর ১০০-এর বেশি হতে পারে না! ঠিক করুন।', 'error');
+
+        showToast(
+            `⚠️ পরীক্ষার পূর্ণমান ${maxMarks}। লাল চিহ্নিত ঘরগুলো ঠিক করুন।`,
+            'error'
+        );
+
+        firstInvalidInput?.focus();
+
+        return;
     }
 
     if (Object.keys(studentDataToSave).length === 0 && skippedLockedCount > 0) {
@@ -94327,7 +96015,7 @@ const REPORT_TITLES = [
     'কারণ দর্শানোর নোটিশ',
     'দায়িত্বে অবহেলা',
     'নেগরানী না করা',
-    'সবাইকে লেইট করা',
+    'সবকে লেইট করা',
     'ছাত্রকে প্রহার করা',
     'যথাসময়ে প্রদেয় জমা না করা',
     'সতর্কীকরণ',
@@ -101933,6 +103621,7 @@ window.renderAllTeachersDirectory = async function(container) {
         uid: '',
         unsubs: [],
         sources: {},
+        initialSnapshotSources: new Set(),
         seen: new Set(),
         items: []
     };
@@ -102642,6 +104331,7 @@ window.renderAllTeachersDirectory = async function(container) {
             state.unsubs = [];
             state.sources = {};
             state.items = [];
+            state.initialSnapshotSources = new Set();
 
             document.getElementById(ROOT_ID)?.remove();
         },
@@ -102694,10 +104384,26 @@ window.renderAllTeachersDirectory = async function(container) {
             // একেকটি কালেকশনের Listener আলাদা
             function attach(sourceName, ref) {
 
+                let firstSnapshot = true;
+
                 const unsubscribe = onSnapshot(
+
                     ref,
 
                     snapshot => {
+
+                        const isInitialSnapshot = firstSnapshot;
+
+                        firstSnapshot = false;
+
+                        if (isInitialSnapshot) {
+                            state.initialSnapshotSources.add(sourceName);
+                        }
+
+                        // আগের নোটিফিকেশনগুলোর Key
+                        const previousKeys = new Set(
+                            state.items.map(item => item.key)
+                        );
 
                         const list = [];
 
@@ -102717,7 +104423,22 @@ window.renderAllTeachersDirectory = async function(container) {
 
                         state.sources[sourceName] = list;
 
+                        // ইনবক্স আপডেট
                         Registry.rebuildItems();
+
+                        // ছয়টি কালেকশনের প্রাথমিক ডাটা আসার পর
+                        // নতুন নোটিফিকেশনে শব্দ হবে
+                        if (
+                            !isInitialSnapshot &&
+                            state.initialSnapshotSources.size >= 6 &&
+                            state.items.some(item =>
+                                !previousKeys.has(item.key) &&
+                                !state.seen.has(item.key)
+                            )
+                        ) {
+
+                            window.playAppSound?.('notification');
+                        }
 
                     },
 
